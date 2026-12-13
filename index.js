@@ -3,8 +3,8 @@ const fs = require('fs');
 const path = require('path');
 const pino = require('pino');
 
-const makeWASocket = require('@kaze012/ichigo-baileys').default;
-const { useMultiFileAuthState, DisconnectReason, fetchLatestBaileysVersion, makeCacheableSignalKeyStore } = require('@kaze012/ichigo-baileys');
+// Baileys berbentuk ESM dengan top-level await, jadi harus dimuat lewat import()
+let makeWASocket, useMultiFileAuthState, DisconnectReason, fetchLatestBaileysVersion, makeCacheableSignalKeyStore;
 const { Boom } = require('@hapi/boom');
 const qrcode = require('qrcode-terminal');
 
@@ -261,6 +261,7 @@ async function handleMessage(sock, msg) {
     const sender = msg.key.participant || msg.key.remoteJid;
     if (!from || !sender || from === 'status@broadcast') return;
 
+    roles.rememberLid(sender, msg.key.participant ? msg.key.participantAlt : msg.key.remoteJidAlt);
     const senderNorm = helpers.normalizeJid(sender);
     const text = helpers.extractText(msg);
     const prefix = BOT_CONFIG.bot?.prefix || '.';
@@ -411,7 +412,10 @@ async function startBot() {
 }
 
 autoMaintenance.start();
-startBot().catch(e => { logger.error({ err: e.message }, 'Fatal'); process.exit(1); });
+import('@kaze012/ichigo-baileys').then((baileys) => {
+    ({ default: makeWASocket, useMultiFileAuthState, DisconnectReason, fetchLatestBaileysVersion, makeCacheableSignalKeyStore } = baileys);
+    return startBot();
+}).catch(e => { logger.error({ err: e.message }, 'Fatal'); process.exit(1); });
 
 const shutdown = (sig) => {
     if (isShuttingDown) return;
