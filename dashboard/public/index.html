@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RielBot | Management Dashboard</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="app">
+    <!-- SIDEBAR -->
+    <aside class="sidebar" id="sidebar">
+        <div class="brand">
+            <div class="brand-icon"><i class="fa-brands fa-whatsapp"></i></div>
+            <div>
+                <h2>RielBot</h2>
+                <small>CONTROL PANEL</small>
+            </div>
+        </div>
+        
+        <div class="menu-label">MANAJEMEN</div>
+        <nav>
+            <a href="#" class="nav-link active" data-page="dashboard"><i class="fa-solid fa-chart-pie"></i> Overview</a>
+            <a href="#" class="nav-link" data-page="config"><i class="fa-solid fa-sliders"></i> Konfigurasi</a>
+            <a href="#" class="nav-link" data-page="features"><i class="fa-solid fa-layer-group"></i> Fitur & Modul</a>
+            <a href="#" class="nav-link" data-page="users"><i class="fa-solid fa-users-gear"></i> Pengguna & Akses</a>
+            <a href="#" class="nav-link" data-page="logs"><i class="fa-solid fa-clock-rotate-left"></i> Log Sistem</a>
+            <a href="#" class="nav-link" data-page="server"><i class="fa-solid fa-server"></i> Status Server</a>
+        </nav>
+
+        <div class="sidebar-bottom">
+            <div class="status-card">
+                <div class="status-title">
+                    <span class="dot" id="statusDot"></span> 
+                    <span style="font-weight: 600;" id="statusText">Menghubungkan...</span>
+                </div>
+                <div class="status-details">
+                    <small>Uptime: <span id="uptime">00:00:00</span></small>
+                </div>
+            </div>
+        </div>
+    </aside>
+
+    <!-- MAIN CONTENT -->
+    <main class="main">
+        <header class="topbar">
+            <button class="menu-btn" id="menuBtn"><i class="fa-solid fa-bars"></i></button>
+            <div class="top-right">
+                <span class="admin-badge"><i class="fa-solid fa-shield-halved"></i> Administrator</span>
+            </div>
+        </header>
+
+        <section class="content">
+            <!-- HEADER PAGE -->
+            <div class="page-header">
+                <div>
+                    <h1 id="pageTitle">Overview</h1>
+                    <p id="pageDesc">Pantau aktivitas dan performa bot Anda secara real-time.</p>
+                </div>
+                <button class="btn-primary" id="saveBtn"><i class="fa-solid fa-floppy-disk"></i> Simpan Perubahan</button>
+            </div>
+
+            <!-- 1. PAGE DASHBOARD -->
+            <div class="page-content active" id="page-dashboard">
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <div class="stat-icon"><i class="fa-solid fa-envelope"></i></div>
+                        <div class="stat-info">
+                            <small>Total Pesan</small>
+                            <h2 id="totalMessages">0</h2>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon"><i class="fa-solid fa-users"></i></div>
+                        <div class="stat-info">
+                            <small>Total Grup</small>
+                            <h2 id="totalGroups">0</h2>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon"><i class="fa-solid fa-stopwatch"></i></div>
+                        <div class="stat-info">
+                            <small>Waktu Aktif</small>
+                            <h2 id="uptimeStat">00:00:00</h2>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon"><i class="fa-solid fa-code-branch"></i></div>
+                        <div class="stat-info">
+                            <small>Versi Core</small>
+                            <h2>v1.0.0</h2>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="panel">
+                    <div class="panel-header"><h3><i class="fa-solid fa-circle-info"></i> Informasi Bot</h3></div>
+                    <div class="panel-body info-list">
+                        <div class="info-item"><span>Nama Bot</span><strong id="infoName">Bot WA</strong></div>
+                        <div class="info-item"><span>Status Koneksi</span><strong class="text-green" id="infoStatus">Online</strong></div>
+                        <div class="info-item"><span>Platform</span><strong>Node.js / Baileys</strong></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 2. PAGE CONFIG -->
+            <div class="page-content" id="page-config">
+                <div class="dashboard-grid">
+                    <div class="panel">
+                        <div class="panel-header"><h3><i class="fa-solid fa-gear"></i> Pengaturan Utama</h3></div>
+                        <div class="panel-body">
+                            <div class="form-group">
+                                <label>Nama Bot</label>
+                                <input type="text" id="botName" class="form-control" value="Bot WA">
+                            </div>
+                            <div class="form-group">
+                                <label>Deskripsi Bot</label>
+                                <textarea id="botDescription" class="form-control" rows="3">Bot WhatsApp profesional dengan fitur lengkap!</textarea>
+                            </div>
+                            <div class="form-group">
+                                <label>Prefix Command</label>
+                                <input type="text" id="prefix" class="form-control" value=".">
+                            </div>
+                        </div>
+                    </div>
+                    <div class="panel">
+                        <div class="panel-header"><h3><i class="fa-solid fa-eye"></i> Preview Antarmuka</h3></div>
+                        <div class="panel-body">
+                            <div class="preview-box">
+                                <div class="preview-avatar"><i class="fa-solid fa-robot"></i></div>
+                                <div class="preview-chat">
+                                    <div class="preview-name"><strong id="previewName">Bot WA</strong> <span class="badge-bot">BOT</span></div>
+                                    <p id="previewDescription">Bot WhatsApp profesional dengan fitur lengkap!</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 3. PAGE FEATURES -->
+            <div class="page-content" id="page-features">
+                <div class="panel">
+                    <div class="panel-header"><h3><i class="fa-solid fa-layer-group"></i> Toggle Fitur</h3></div>
+                    <div class="panel-body feature-grid">
+                        <div class="feature-item"><span><i class="fa-solid fa-image"></i> Auto Sticker</span><label class="switch"><input type="checkbox" id="autoSticker" checked><span class="slider"></span></label></div>
+                        <div class="feature-item"><span><i class="fa-solid fa-shield"></i> Anti Spam</span><label class="switch"><input type="checkbox" id="antiSpam" checked><span class="slider"></span></label></div>
+                        <div class="feature-item"><span><i class="fa-solid fa-link-slash"></i> Anti Link</span><label class="switch"><input type="checkbox" id="antiLink"><span class="slider"></span></label></div>
+                        <div class="feature-item"><span><i class="fa-solid fa-hand-wave"></i> Welcome</span><label class="switch"><input type="checkbox" id="welcome" checked><span class="slider"></span></label></div>
+                        <div class="feature-item"><span><i class="fa-solid fa-gamepad"></i> Game & RPG</span><label class="switch"><input type="checkbox" id="game" checked><span class="slider"></span></label></div>
+                        <div class="feature-item"><span><i class="fa-solid fa-brain"></i> AI Chat</span><label class="switch"><input type="checkbox" id="aiChat"><span class="slider"></span></label></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 4. PAGE USERS -->
+            <div class="page-content" id="page-users">
+                <div class="dashboard-grid">
+                    <div class="panel">
+                        <div class="panel-header"><h3><i class="fa-solid fa-user-shield"></i> Co-Owner Akses</h3></div>
+                        <div class="panel-body">
+                            <div class="input-inline">
+                                <input type="text" id="newCoownerNumber" class="form-control" placeholder="628xxx">
+                                <button class="btn-primary" id="promoteBtn">Tambah</button>
+                            </div>
+                            <div id="coownerList" class="list-container"></div>
+                        </div>
+                    </div>
+                    <div class="panel">
+                        <div class="panel-header"><h3><i class="fa-solid fa-server"></i> Whitelist Grup</h3></div>
+                        <div class="panel-body">
+                            <div class="input-inline">
+                                <input type="text" id="newGroupJid" class="form-control" placeholder="120363xxx@g.us">
+                                <button class="btn-primary" id="addGroupBtn">Tambah</button>
+                            </div>
+                            <div id="groupList" class="list-container"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 5. PAGE LOGS -->
+            <div class="page-content" id="page-logs">
+                <div class="panel">
+                    <div class="panel-header"><h3><i class="fa-solid fa-file-lines"></i> Riwayat Perintah</h3></div>
+                    <div class="panel-body p-0">
+                        <table class="table-pro">
+                            <thead>
+                                <tr>
+                                    <th>Command</th>
+                                    <th>Frekuensi</th>
+                                    <th>Terakhir Digunakan</th>
+                                </tr>
+                            </thead>
+                            <tbody id="logsTable"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 6. PAGE SERVER -->
+            <div class="page-content" id="page-server">
+                <div class="panel">
+                    <div class="panel-header"><h3><i class="fa-solid fa-microchip"></i> Statistik Memori</h3></div>
+                    <div class="panel-body server-grid">
+                        <div class="server-box">
+                            <small>Bot RAM (RSS)</small>
+                            <h2 id="ramBot" class="text-purple">0 MB</h2>
+                        </div>
+                        <div class="server-box">
+                            <small>V8 Heap Used</small>
+                            <h2 id="ramHeap" class="text-blue">0 MB</h2>
+                        </div>
+                        <div class="server-box">
+                            <small>Total System RAM</small>
+                            <h2 id="ramTotal" class="text-gray">0 MB</h2>
+                        </div>
+                        <div class="server-box">
+                            <small>Free System RAM</small>
+                            <h2 id="ramFree" class="text-green">0 MB</h2>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </section>
+    </main>
+</div>
+
+<div class="toast" id="toast"><i class="fa-solid fa-check-circle"></i> Berhasil disimpan!</div>
+<script src="script.js"></script>
+</body>
+</html>
