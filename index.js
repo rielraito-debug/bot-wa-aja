@@ -3,8 +3,8 @@ const fs = require('fs');
 const path = require('path');
 const pino = require('pino');
 
-const makeWASocket = require('@kaze012/ichigo-baileys').default;
-const { useMultiFileAuthState, DisconnectReason, fetchLatestBaileysVersion, makeCacheableSignalKeyStore } = require('@kaze012/ichigo-baileys');
+// Library WhatsApp ini ESM dengan top-level await: tidak bisa di-require(), harus import().
+let baileys;
 const { Boom } = require('@hapi/boom');
 const qrcode = require('qrcode-terminal');
 
@@ -31,29 +31,17 @@ const configCommands = require('./lib/configCommands');
 const roleCommands = require('./lib/roleCommands');
 const groupLock = require('./lib/groupLock');
 const autoMaintenance = require('./lib/autoMaintenance');
+const { CONFIG_PATH, defaultConfig, readConfig } = require('./lib/config');
+const { prepareMessage, resolvePn } = require('./lib/identity');
 
 // ==========================================
 // CONFIG LOADER
 // ==========================================
-const CONFIG_PATH = path.join(__dirname, 'dashboard', 'config.json');
-let BOT_CONFIG = {};
+let BOT_CONFIG = defaultConfig();
 
 function loadConfig() {
     try {
-        if (!fs.existsSync(CONFIG_PATH)) {
-            BOT_CONFIG = {
-                owner: { number: process.env.OWNER_NUMBER || '', name: 'Owner', multi: [] },
-                bot: { name: 'Bot WA', prefix: '.', pp: '' },
-                features: { ai: true, moderation: true, welcome: true, goodbye: true, sticker: true, antilink: true, antispam: true, afk: true, spotify: false },
-                moderation: { maxWarnings: 3, antilink: true, antispam: true },
-                welcome: { text: 'Selamat datang @user di *@group*! 🎉', banner: '' },
-                goodbye: { text: 'Sampai jumpa @user 👋', banner: '' },
-                ai: { provider: 'gemini', apiKey: '' },
-                security: { lockAction: process.env.LOCK_ACTION || 'ignore' }
-            };
-            return;
-        }
-        BOT_CONFIG = JSON.parse(fs.readFileSync(CONFIG_PATH, 'utf-8'));
+        BOT_CONFIG = readConfig();
         auth.reloadOwners(BOT_CONFIG);
         logger.info({ owner: BOT_CONFIG.owner?.number }, 'Config dimuat');
     } catch (e) {
@@ -61,12 +49,28 @@ function loadConfig() {
     }
 }
 loadConfig();
+// watchFile tetap bekerja walau file diganti lewat rename (cara dashboard menyimpan).
+fs.watchFile(CONFIG_PATH, { interval: 1000 }, loadConfig);
 
-try {
-    fs.watch(CONFIG_PATH, (event) => {
-        if (event === 'change') setTimeout(loadConfig, 200);
-    });
-} catch (e) {}
+// ==========================================
+// STATUS UNTUK DASHBOARD
+// ==========================================
+const STATUS_PATH = path.join(__dirname, 'bot-status.json');
+let connectedAt = null;
+
+function writeStatus() {
+    const mem = autoMaintenance.getMemoryMB();
+    try {
+        fs.writeFileSync(STATUS_PATH, JSON.stringify({
+            connected: connectedAt !== null, connectedAt, updatedAt: Date.now(),
+            memory: { rss: mem.rss, heap: mem.heapUsed },
+        }));
+    } catch (e) {
+        logger.warn({ err: e.message }, 'Gagal tulis status');
+    }
+}
+setInterval(writeStatus, 10_000).unref();
+process.on('exit', () => { connectedAt = null; writeStatus(); });
 
 // ==========================================
 // COMMAND REGISTRY
@@ -80,6 +84,7 @@ function register(name, handler, opts = {}) {
         ownerOnly: !!opts.ownerOnly,
         groupOnly: !!opts.groupOnly,
         adminOnly: !!opts.adminOnly,
+        feature: opts.feature || null,
         description: opts.description || '',
     });
 }
@@ -92,10 +97,11 @@ register('ping', async (sock, msg) => {
 register('help', async (sock, msg, args, ctx, botConfig) => {
     const from = msg.key.remoteJid;
     const userRole = roles.getRole(ctx.senderNorm, botConfig);
+    const isAdmin = ctx.isGroup && await auth.isGroupAdmin(sock, from, ctx.senderNorm);
     const prefix = botConfig.bot?.prefix || '.';
     let txt = `📖 *DAFTAR PERINTAH*\n\n`;
     for (const [name, cmd] of commands.entries()) {
-        const allowed = cmd.ownerOnly ? userRole === roles.ROLES.PRIMARY : roles.hasPermission(userRole, cmd.permission);
+        const allowed = cmd.ownerOnly ? userRole === roles.ROLES.PRIMARY : roles.hasPermission(userRole, cmd.permission) || (cmd.adminOnly && isAdmin);
         if (allowed) txt += `${prefix}${name}, `;
     }
     await sock.sendMessage(from, { text: txt });
@@ -112,7 +118,7 @@ register('resetwarn', moderation.cmdResetWarn, { adminOnly: true, groupOnly: tru
 register('warnlist', moderation.cmdWarnList, { groupOnly: true });
 
 // AI
-register('ai', ai.cmdAI);
+register('ai', ai.cmdAI, { feature: 'ai' });
 register('resetai', ai.cmdResetAI);
 
 // Stiker & HD
@@ -122,24 +128,24 @@ register('s', sticker.cmdSticker);
 register('hd', imageEnhance.cmdEnhance);
 register('enhance', imageEnhance.cmdEnhance);
 register('video', videoSearch.cmdVideoSearch);
-register('spotify', spotify.cmdSpotify);
+register('spotify', spotify.cmdSpotify, { feature: 'spotify' });
 
 // Ekonomi
-register('daily', economy.cmdDaily);
-register('work', economy.cmdWork);
-register('transfer', economy.cmdTransfer);
-register('saldo', economy.cmdBalance);
-register('balance', economy.cmdBalance);
-register('lb', economy.cmdLeaderboard);
-register('leaderboard', economy.cmdLeaderboard);
+register('daily', economy.cmdDaily, { feature: 'economy' });
+register('work', economy.cmdWork, { feature: 'economy' });
+register('transfer', economy.cmdTransfer, { feature: 'economy' });
+register('saldo', economy.cmdBalance, { feature: 'economy' });
+register('balance', economy.cmdBalance, { feature: 'economy' });
+register('lb', economy.cmdLeaderboard, { feature: 'economy' });
+register('leaderboard', economy.cmdLeaderboard, { feature: 'economy' });
 
 // Minigame
-register('mancing', minigame.cmdMancing);
-register('nanem', minigame.cmdNanem);
-register('tambang', minigame.cmdTambang);
-register('inventory', minigame.cmdInventory);
-register('inv', minigame.cmdInventory);
-register('jual', minigame.cmdSell);
+register('mancing', minigame.cmdMancing, { feature: 'economy' });
+register('nanem', minigame.cmdNanem, { feature: 'economy' });
+register('tambang', minigame.cmdTambang, { feature: 'economy' });
+register('inventory', minigame.cmdInventory, { feature: 'economy' });
+register('inv', minigame.cmdInventory, { feature: 'economy' });
+register('jual', minigame.cmdSell, { feature: 'economy' });
 
 // Stats
 register('profil', stats.cmdProfile);
@@ -149,8 +155,8 @@ register('topmember', stats.cmdTopMember, { groupOnly: true });
 register('oldmember', stats.cmdOldMember, { groupOnly: true });
 
 // Group Roles
-register('addrole', groupRoles.cmdAddRole, { groupOnly: true });
-register('delrole', groupRoles.cmdDelRole, { groupOnly: true });
+register('addrole', groupRoles.cmdAddRole, { groupOnly: true, adminOnly: true });
+register('delrole', groupRoles.cmdDelRole, { groupOnly: true, adminOnly: true });
 register('roles', groupRoles.cmdListRoles, { groupOnly: true });
 register('myroles', groupRoles.cmdMyRoles, { groupOnly: true });
 
@@ -167,13 +173,13 @@ register('close', groupUtils.cmdSetGroupClose, { adminOnly: true, groupOnly: tru
 
 // Config Commands
 register('config', configCommands.cmdConfig);
-register('setwelcome', configCommands.cmdSetWelcome);
-register('setgoodbye', configCommands.cmdSetGoodbye);
-register('setbanner', configCommands.cmdSetBanner);
-register('toggle', configCommands.cmdToggle);
-register('setmaxwarn', configCommands.cmdSetMaxWarn);
-register('setantilink', configCommands.cmdSetAntilink);
-register('setantispam', configCommands.cmdSetAntispam);
+register('setwelcome', configCommands.cmdSetWelcome, { permission: 'config:welcome' });
+register('setgoodbye', configCommands.cmdSetGoodbye, { permission: 'config:goodbye' });
+register('setbanner', configCommands.cmdSetBanner, { permission: 'config:banner' });
+register('toggle', configCommands.cmdToggle, { permission: 'config:features' });
+register('setmaxwarn', configCommands.cmdSetMaxWarn, { permission: 'config:moderation' });
+register('setantilink', configCommands.cmdSetAntilink, { permission: 'config:moderation' });
+register('setantispam', configCommands.cmdSetAntispam, { permission: 'config:moderation' });
 
 // Role Commands
 register('addcoowner', roleCommands.cmdAddCoowner, { ownerOnly: true });
@@ -201,13 +207,16 @@ register('botstats', async (sock, msg) => {
 // ==========================================
 // MESSAGE HANDLER
 // ==========================================
-async function handleMessage(sock, msg) {
-    if (!msg.message || msg.key.fromMe) return;
-    const from = msg.key.remoteJid;
-    const sender = msg.key.participant || msg.key.remoteJid;
-    if (!from || !sender || from === 'status@broadcast') return;
+async function handleMessage(sock, rawMsg) {
+    if (!rawMsg.message || rawMsg.key.fromMe) return;
+    const from = rawMsg.key.remoteJid;
+    if (!from || from === 'status@broadcast') return;
 
-    const senderNorm = helpers.normalizeJid(sender);
+    // Buka pembungkus pesan sementara/sekali lihat dan terjemahkan LID.
+    const msg = await prepareMessage(sock, rawMsg, baileys?.normalizeMessageContent);
+    const sender = msg.senderJid;
+    if (!sender) return;
+    const senderNorm = sender;
     const text = helpers.extractText(msg);
     const prefix = BOT_CONFIG.bot?.prefix || '.';
 
@@ -235,9 +244,14 @@ async function handleMessage(sock, msg) {
 
     // 6. Permission Check
     const userRole = roles.getRole(senderNorm, BOT_CONFIG);
-    if (command.ownerOnly && userRole !== roles.ROLES.PRIMARY) return;
-    if (!command.ownerOnly && !roles.hasPermission(userRole, command.permission)) return;
     if (command.groupOnly && !from.endsWith('@g.us')) return;
+    let allowed = command.ownerOnly ? userRole === roles.ROLES.PRIMARY : roles.hasPermission(userRole, command.permission);
+    if (!allowed && command.adminOnly && from.endsWith('@g.us')) allowed = await auth.isGroupAdmin(sock, from, senderNorm);
+    if (!allowed) return;
+    if (command.feature && BOT_CONFIG.features?.[command.feature] === false) {
+        await sock.sendMessage(from, { text: '⚠️ Fitur ini sedang dinonaktifkan.' });
+        return;
+    }
     
     // 7. Rate Limit
     if (!rateLimit.check(senderNorm, cmd).allowed) return;
@@ -260,6 +274,8 @@ let currentSock = null;
 
 async function startBot() {
     if (isShuttingDown) return;
+    baileys ??= await import('@kaze012/ichigo-baileys');
+    const { default: makeWASocket, useMultiFileAuthState, DisconnectReason, fetchLatestBaileysVersion, makeCacheableSignalKeyStore } = baileys;
     const { state, saveCreds } = await useMultiFileAuthState(process.env.SESSION_DIR || 'auth_info_baileys');
     const { version } = await fetchLatestBaileysVersion();
 
@@ -274,12 +290,15 @@ async function startBot() {
         if (qr) qrcode.generate(qr, { small: true });
         
         if (connection === 'close') {
+            connectedAt = null;
+            writeStatus();
             const statusCode = (lastDisconnect?.error instanceof Boom) ? lastDisconnect.error.output?.statusCode : null;
             if (statusCode !== DisconnectReason.loggedOut) setTimeout(startBot, 5000);
             else process.exit(1);
         } else if (connection === 'open') {
             logger.info(`✅ Bot terhubung sebagai ${sock.user?.id}`);
-            fs.writeFileSync(path.join(__dirname, 'bot-status.json'), JSON.stringify({ connected: true, uptime: process.uptime() }));
+            connectedAt = Date.now();
+            writeStatus();
             
             autoMaintenance.setNotifier(async (text) => {
                 if (BOT_CONFIG.owner?.number && currentSock) await currentSock.sendMessage(`${BOT_CONFIG.owner.number}@s.whatsapp.net`, { text });
@@ -298,18 +317,23 @@ async function startBot() {
         const { id: groupJid, participants, action } = update;
         if (!groupJid || !Array.isArray(participants)) return;
         
-        const botNum = sock.user?.id?.split('@')[0].split(':')[0];
-        if (botNum && participants.some(p => p.split('@')[0].split(':')[0] === botNum) && action === 'add') {
+        const ids = (p) => (typeof p === 'string' ? [p] : [p.id, p.phoneNumber, p.lid]).filter(Boolean).map(helpers.normalizeJid);
+        const botIds = [sock.user?.id, sock.user?.lid].filter(Boolean).map(helpers.normalizeJid);
+        if (action === 'add' && participants.some((p) => ids(p).some((id) => botIds.includes(id)))) {
             await groupLock.handleLockedGroup(sock, groupJid, '(Grup Baru)', BOT_CONFIG, 'bot-added');
             return;
         }
+        if (!groupLock.isWhitelisted(groupJid)) return;
 
-        for (const userJid of participants) {
+        // Library ini mengirim peserta sebagai objek { id, phoneNumber, lid }.
+        for (const p of participants) {
+            const nativeJid = typeof p === 'string' ? p : p.id;
+            const userJid = helpers.normalizeJid(p.phoneNumber || await resolvePn(sock, nativeJid));
             if (action === 'add') {
                 stats.trackJoin(groupJid, userJid);
-                await welcome.sendWelcome(sock, groupJid, userJid, BOT_CONFIG);
+                await welcome.sendWelcome(sock, groupJid, nativeJid, BOT_CONFIG);
             } else if (action === 'remove') {
-                await welcome.sendGoodbye(sock, groupJid, userJid, BOT_CONFIG);
+                await welcome.sendGoodbye(sock, groupJid, nativeJid, BOT_CONFIG);
                 try { stmts.resetWarn.run(groupJid, userJid); } catch {}
             }
         }

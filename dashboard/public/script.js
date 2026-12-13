@@ -1,4 +1,12 @@
 const $ = (id) => document.getElementById(id);
+// Data dari WhatsApp/pengguna wajib di-escape sebelum masuk innerHTML.
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+async function postJSON(url, body) {
+    const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || `Gagal (${res.status})`);
+    return res.json();
+}
 
 // --- 1. NAVIGASI HALAMAN (SPA ROUTING) ---
 document.querySelectorAll(".nav-link").forEach(link => {
@@ -43,13 +51,16 @@ document.querySelectorAll(".nav-link").forEach(link => {
 });
 
 // --- 2. LOAD CONFIG ---
+let botPrefix = ".";
 async function loadConfig() {
     try {
         const res = await fetch('/api/config');
         const cfg = await res.json();
+        botPrefix = cfg.bot?.prefix || ".";
         
         $("botName").value = cfg.bot?.name || "Bot WA";
         $("prefix").value = cfg.bot?.prefix || ".";
+        $("botDescription").value = cfg.bot?.description || "";
         
         $("autoSticker").checked = cfg.features?.sticker || false;
         $("antiSpam").checked = cfg.features?.antispam || false;
@@ -65,7 +76,7 @@ async function loadConfig() {
 // --- 3. SIMPAN CONFIG ---
 $("saveBtn").addEventListener("click", async () => {
     const payload = {
-        bot: { name: $("botName").value, prefix: $("prefix").value },
+        bot: { name: $("botName").value, prefix: $("prefix").value, description: $("botDescription").value },
         features: {
             sticker: $("autoSticker").checked,
             antispam: $("antiSpam").checked,
@@ -77,12 +88,10 @@ $("saveBtn").addEventListener("click", async () => {
     };
 
     try {
-        const res = await fetch('/api/config', {
-            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
-        });
-        if (res.ok) { showToast("Konfigurasi berhasil disimpan!"); updatePreview(); }
-        else showToast("Gagal menyimpan.", true);
-    } catch (e) { showToast("Error koneksi.", true); }
+        await postJSON('/api/config', payload);
+        showToast("Konfigurasi berhasil disimpan!");
+        updatePreview();
+    } catch (e) { showToast(e.message, true); }
 });
 
 // --- 4. LOAD USERS & GROUPS ---
@@ -97,8 +106,8 @@ async function loadUsersAndGroups() {
         } else {
             cl.innerHTML = roles.coowners.map(c => `
                 <div>
-                    <span>📱 ${c.number}</span>
-                    <button class="btn-delete" onclick="removeCoowner('${c.number}')" title="Hapus Akses">
+                    <span>📱 ${esc(c.number)}</span>
+                    <button class="btn-delete" data-number="${esc(c.number)}" title="Hapus Akses">
                         <i class="fa-solid fa-trash-can"></i>
                     </button>
                 </div>
@@ -116,7 +125,7 @@ async function loadUsersAndGroups() {
         } else {
             gl.innerHTML = groups.groups.map(g => `
                 <div>
-                    <span>📛 ${g.name || g.group_jid}</span>
+                    <span>📛 ${esc(g.name || g.group_jid)}</span>
                 </div>
             `).join('');
         }
@@ -124,39 +133,37 @@ async function loadUsersAndGroups() {
 }
 
 // 3. Fungsi Hapus Co-Owner
-window.removeCoowner = async (number) => {
+$("coownerList").addEventListener("click", (event) => {
+    const button = event.target.closest(".btn-delete");
+    if (button) removeCoowner(button.dataset.number);
+});
+
+async function removeCoowner(number) {
     if (!confirm(`Yakin ingin menghapus akses Co-Owner untuk nomor ${number}?`)) return;
     
     try {
-        const res = await fetch('/api/roles/demote', {
-            method: 'POST', 
-            headers: { 'Content-Type': 'application/json' }, 
-            body: JSON.stringify({ number })
-        });
-        
-        if (res.ok) {
-            showToast("Akses Co-Owner dihapus!");
-            loadUsersAndGroups(); // Refresh tampilan
-        } else {
-            showToast("Gagal menghapus.", true);
-        }
-    } catch (e) {
-        showToast("Error koneksi.", true);
-    }
-};
+        await postJSON('/api/roles/demote', { number });
+        showToast("Akses Co-Owner dihapus!");
+        loadUsersAndGroups(); // Refresh tampilan
+    } catch (e) { showToast(e.message, true); }
+}
 
 $("promoteBtn").addEventListener("click", async () => {
-    const num = $("newCoownerNumber").value.replace(/\D/g, '');
-    if(!num) return;
-    await fetch('/api/roles/promote', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ number: num }) });
-    $("newCoownerNumber").value = ''; loadUsersAndGroups(); showToast("Co-owner ditambahkan");
+    const number = $("newCoownerNumber").value.replace(/\D/g, '');
+    if (!number) return;
+    try {
+        await postJSON('/api/roles/promote', { number });
+        $("newCoownerNumber").value = ''; loadUsersAndGroups(); showToast("Co-owner ditambahkan");
+    } catch (e) { showToast(e.message, true); }
 });
 
 $("addGroupBtn").addEventListener("click", async () => {
     const jid = $("newGroupJid").value.trim();
-    if(!jid.endsWith('@g.us')) return alert('Format JID harus @g.us');
-    await fetch('/api/groups/add', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ jid, name: 'Grup Baru' }) });
-    $("newGroupJid").value = ''; loadUsersAndGroups(); showToast("Grup di-whitelist");
+    if (!jid.endsWith('@g.us')) return showToast('Format JID harus @g.us', true);
+    try {
+        await postJSON('/api/groups/add', { jid, name: 'Grup Baru' });
+        $("newGroupJid").value = ''; loadUsersAndGroups(); showToast("Grup di-whitelist");
+    } catch (e) { showToast(e.message, true); }
 });
 
 // --- 5. LOAD LOGS ---
@@ -167,9 +174,9 @@ async function loadLogs() {
         if (logs.length === 0) tb.innerHTML = '<tr><td colspan="3" style="text-align:center; color:var(--text-muted)">Belum ada aktivitas.</td></tr>';
         else tb.innerHTML = logs.map(l => `
             <tr>
-                <td><span class="badge-cmd">.${l.command}</span></td>
-                <td>${l.count}x</td>
-                <td style="color:var(--text-muted);">${l.time}</td>
+                <td><span class="badge-cmd">${esc(botPrefix + l.command)}</span></td>
+                <td>${esc(l.count)}x</td>
+                <td style="color:var(--text-muted);">${esc(l.time)}</td>
             </tr>
         `).join('');
     } catch (e) {}
@@ -191,7 +198,7 @@ let toastTimer;
 function showToast(msg, isErr = false) {
     const t = $("toast");
     t.className = "toast show" + (isErr ? " error" : "");
-    t.innerHTML = `<i class="fa-solid ${isErr ? 'fa-circle-xmark' : 'fa-check-circle'}"></i> ${msg}`;
+    t.innerHTML = `<i class="fa-solid ${isErr ? 'fa-circle-xmark' : 'fa-check-circle'}"></i> ${esc(msg)}`;
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => t.classList.remove("show"), 3000);
 }
@@ -199,7 +206,7 @@ function showToast(msg, isErr = false) {
 function updatePreview() {
     const name = $("botName").value || "Bot WA";
     const desc = $("botDescription").value;
-    $("previewName").innerHTML = name + ' <span class="badge-bot">BOT</span>';
+    $("previewName").textContent = name; // label BOT sudah ada di index.html
     $("previewDescription").textContent = desc;
     $("infoName").textContent = name;
 }
@@ -238,6 +245,7 @@ $("botName").addEventListener("input", updatePreview);
 $("botDescription").addEventListener("input", updatePreview);
 
 // Inisialisasi
+$("saveBtn").style.display = "none"; // tampil hanya di Konfigurasi & Fitur
 loadConfig();
 pollData();
 setInterval(pollData, 5000);
