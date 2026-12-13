@@ -43,8 +43,8 @@ function loadConfig() {
         if (!fs.existsSync(CONFIG_PATH)) {
             BOT_CONFIG = {
                 owner: { number: process.env.OWNER_NUMBER || '', name: 'Owner', multi: [] },
-                bot: { name: 'Bot WA', prefix: '.', pp: '' },
-                features: { ai: true, moderation: true, welcome: true, goodbye: true, sticker: true, antilink: true, antispam: true, afk: true, spotify: false },
+                bot: { name: 'Bot WA', prefix: '.', pp: '', mode: 'public', cooldown: 3 },
+                features: { ai: true, moderation: true, welcome: true, goodbye: true, sticker: true, video: true, antilink: true, antispam: true, afk: true, spotify: false, economy: true },
                 moderation: { maxWarnings: 3, antilink: true, antispam: true },
                 welcome: { text: 'Selamat datang @user di *@group*! 🎉', banner: '' },
                 goodbye: { text: 'Sampai jumpa @user 👋', banner: '' },
@@ -62,11 +62,49 @@ function loadConfig() {
 }
 loadConfig();
 
+// Pantau FOLDER (bukan file). Dashboard menulis config secara atomik (tmp + rename),
+// dan fs.watch pada satu file berhenti bekerja setelah file itu diganti lewat rename.
 try {
-    fs.watch(CONFIG_PATH, (event) => {
-        if (event === 'change') setTimeout(loadConfig, 200);
+    let reloadTimer = null;
+    fs.watch(path.dirname(CONFIG_PATH), (event, filename) => {
+        if (filename && filename !== path.basename(CONFIG_PATH)) return;
+        clearTimeout(reloadTimer);
+        reloadTimer = setTimeout(loadConfig, 200);
     });
 } catch (e) {}
+
+// ==========================================
+// STATUS HEARTBEAT (dibaca oleh dashboard)
+// ==========================================
+const STATUS_PATH = path.join(__dirname, 'bot-status.json');
+const BOT_VERSION = (() => { try { return require('./package.json').version; } catch { return '1.0.0'; } })();
+let botConnected = false;
+let botNumber = '';
+
+function writeStatus() {
+    try {
+        const m = process.memoryUsage();
+        const data = {
+            connected: botConnected,
+            botNumber,
+            botName: BOT_CONFIG.bot?.name || 'Bot WA',
+            version: BOT_VERSION,
+            pid: process.pid,
+            startedAt: Date.now() - Math.round(process.uptime() * 1000),
+            uptime: Math.round(process.uptime()),
+            rss: Math.round(m.rss / 1048576),
+            heapUsed: Math.round(m.heapUsed / 1048576),
+            heapTotal: Math.round(m.heapTotal / 1048576),
+            external: Math.round(m.external / 1048576),
+            updatedAt: Date.now(),
+        };
+        const tmp = `${STATUS_PATH}.tmp`;
+        fs.writeFileSync(tmp, JSON.stringify(data));
+        fs.renameSync(tmp, STATUS_PATH);
+    } catch (e) {}
+}
+setInterval(writeStatus, 5000).unref();
+writeStatus();
 
 // ==========================================
 // COMMAND REGISTRY
@@ -199,6 +237,22 @@ register('botstats', async (sock, msg) => {
 }, { ownerOnly: true });
 
 // ==========================================
+// FEATURE GATE (toggle di dashboard → Fitur & Modul)
+// ==========================================
+// Perintah yang dikunci oleh satu fitur. Fitur dianggap aktif kecuali bernilai persis `false`.
+// (.sticker/.stiker/.s sudah dicek sendiri di lib/sticker.js)
+const FEATURE_GATES = {
+    ai: 'ai', resetai: 'ai',
+    hd: 'sticker', enhance: 'sticker',
+    video: 'video',
+    spotify: 'spotify',
+    daily: 'economy', work: 'economy', transfer: 'economy', saldo: 'economy', balance: 'economy', lb: 'economy', leaderboard: 'economy',
+    mancing: 'economy', nanem: 'economy', tambang: 'economy', inventory: 'economy', inv: 'economy', jual: 'economy',
+    afk: 'afk', back: 'afk', afklist: 'afk',
+};
+const FEATURE_LABELS = { ai: 'AI Chat', sticker: 'Stiker & HD', video: 'Cari Video', spotify: 'Spotify', economy: 'Game & Fun', afk: 'AFK' };
+
+// ==========================================
 // MESSAGE HANDLER
 // ==========================================
 async function handleMessage(sock, msg) {
@@ -217,6 +271,11 @@ async function handleMessage(sock, msg) {
     }
 
     // 2. Track Stats
+    try {
+        const now = Date.now();
+        stmts.bumpUser.run(senderNorm, now, now);
+        stmts.bumpHourMessage.run(Math.floor(now / 3600000));
+    } catch {}
     stats.trackMessage(msg);
 
     // 3. AFK
@@ -235,14 +294,29 @@ async function handleMessage(sock, msg) {
 
     // 6. Permission Check
     const userRole = roles.getRole(senderNorm, BOT_CONFIG);
+    // Mode "Self" (dashboard): hanya Owner & Co-Owner yang boleh memakai bot
+    if (BOT_CONFIG.bot?.mode === 'self' && userRole === roles.ROLES.PUBLIC) return;
     if (command.ownerOnly && userRole !== roles.ROLES.PRIMARY) return;
     if (!command.ownerOnly && !roles.hasPermission(userRole, command.permission)) return;
     if (command.groupOnly && !from.endsWith('@g.us')) return;
-    
-    // 7. Rate Limit
-    if (!rateLimit.check(senderNorm, cmd).allowed) return;
 
-    try { stmts.bumpCommand.run(cmd, Date.now()); } catch {}
+    // 7. Rate Limit (jeda command diatur dari dashboard, dalam detik)
+    const cooldownSec = Number(BOT_CONFIG.bot?.cooldown);
+    const cooldownMs = Number.isFinite(cooldownSec) && cooldownSec >= 0 ? cooldownSec * 1000 : undefined;
+    if (!rateLimit.check(senderNorm, cmd, cooldownMs).allowed) return;
+
+    // 7b. Feature gate
+    const gate = FEATURE_GATES[cmd];
+    if (gate && BOT_CONFIG.features?.[gate] === false) {
+        await sock.sendMessage(from, { text: `⚠️ Fitur *${FEATURE_LABELS[gate] || gate}* sedang dinonaktifkan oleh owner.` }).catch(() => {});
+        return;
+    }
+
+    try {
+        const now = Date.now();
+        stmts.bumpCommand.run(cmd, now);
+        stmts.bumpHourCommand.run(Math.floor(now / 3600000));
+    } catch {}
     
     // 8. Execute
     try {
@@ -274,12 +348,16 @@ async function startBot() {
         if (qr) qrcode.generate(qr, { small: true });
         
         if (connection === 'close') {
+            botConnected = false;
+            writeStatus();
             const statusCode = (lastDisconnect?.error instanceof Boom) ? lastDisconnect.error.output?.statusCode : null;
             if (statusCode !== DisconnectReason.loggedOut) setTimeout(startBot, 5000);
             else process.exit(1);
         } else if (connection === 'open') {
             logger.info(`✅ Bot terhubung sebagai ${sock.user?.id}`);
-            fs.writeFileSync(path.join(__dirname, 'bot-status.json'), JSON.stringify({ connected: true, uptime: process.uptime() }));
+            botConnected = true;
+            botNumber = String(sock.user?.id || '').split('@')[0].split(':')[0];
+            writeStatus();
             
             autoMaintenance.setNotifier(async (text) => {
                 if (BOT_CONFIG.owner?.number && currentSock) await currentSock.sendMessage(`${BOT_CONFIG.owner.number}@s.whatsapp.net`, { text });
@@ -323,6 +401,8 @@ startBot().catch(e => { logger.error({ err: e.message }, 'Fatal'); process.exit(
 const shutdown = (sig) => {
     if (isShuttingDown) return;
     isShuttingDown = true;
+    botConnected = false;
+    writeStatus();
     autoMaintenance.stop();
     try { db.close(); } catch {}
     setTimeout(() => process.exit(0), 2000);
