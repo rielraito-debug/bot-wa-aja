@@ -10,9 +10,12 @@
     "supervisor": "node supervisor.js",
     "both": "concurrently \"npm start\" \"npm run dashboard\"",
     "test:libs": "node scripts/test-libs.js",
-    "test:db": "node scripts/test-db.js"
+    "test:db": "node scripts/test-db.js",
+    "test:dashboard": "node scripts/test-dashboard.js",
+    "check:commands": "node scripts/check-commands.js",
+    "test": "npm run check:commands && npm run test:dashboard"
   },
-    "dependencies": {
+  "dependencies": {
     "@hapi/boom": "^10.0.1",
     "@kaze012/ichigo-baileys": "^1.0.0",
     "@google/generative-ai": "^0.21.0",
@@ -25,7 +28,6 @@
     "pino": "^9.5.0",
     "qrcode-terminal": "^0.12.0",
     "sharp": "^0.35.6"
-  
   },
   "devDependencies": {
     "concurrently": "^9.0.1"
