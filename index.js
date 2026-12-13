@@ -331,6 +331,7 @@ async function handleMessage(sock, msg) {
 // ==========================================
 let isShuttingDown = false;
 let currentSock = null;
+let pairingRequested = false;
 
 async function startBot() {
     if (isShuttingDown) return;
@@ -342,11 +343,25 @@ async function startBot() {
         logger: pino({ level: 'silent' }), printQRInTerminal: false, browser: ['Bot WA', 'Chrome', '1.0.0']
     });
     currentSock = sock;
+    pairingRequested = false;
 
     sock.ev.on('connection.update', async (update) => {
         const { connection, lastDisconnect, qr } = update;
-        if (qr) qrcode.generate(qr, { small: true });
-        
+        if (qr) {
+            // Jika BOT_NUMBER diisi di .env: login pakai kode pairing (tanpa scan QR)
+            const pairNum = String(process.env.BOT_NUMBER || '').replace(/\D/g, '');
+            if (pairNum && !sock.authState.creds.registered) {
+                if (!pairingRequested) {
+                    pairingRequested = true;
+                    try {
+                        const code = await sock.requestPairingCode(pairNum);
+                        console.log(`\n🔗 KODE PAIRING untuk ${pairNum}: ${String(code).match(/.{1,4}/g).join('-')}`);
+                        console.log('   WhatsApp > Perangkat tertaut > Tautkan perangkat > Tautkan dengan nomor telepon\n');
+                    } catch (e) { pairingRequested = false; logger.error({ err: e.message }, 'Gagal meminta kode pairing'); }
+                }
+            } else qrcode.generate(qr, { small: true });
+        }
+
         if (connection === 'close') {
             botConnected = false;
             writeStatus();
