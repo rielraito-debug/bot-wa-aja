@@ -4,7 +4,7 @@ const path = require('path');
 const pino = require('pino');
 
 // Baileys berbentuk ESM dengan top-level await, jadi harus dimuat lewat import()
-let makeWASocket, useMultiFileAuthState, DisconnectReason, fetchLatestBaileysVersion, makeCacheableSignalKeyStore;
+let makeWASocket, useMultiFileAuthState, DisconnectReason, fetchLatestBaileysVersion, makeCacheableSignalKeyStore, downloadMediaMessage;
 const { Boom } = require('@hapi/boom');
 const qrcode = require('qrcode-terminal');
 
@@ -337,6 +337,8 @@ async function startBot() {
         logger: pino({ level: 'silent' }), printQRInTerminal: false, browser: ['Bot WA', 'Chrome', '1.0.0']
     });
     currentSock = sock;
+    // Dipakai stiker, HD, dan setbanner: unduh media dari pesan sebagai buffer
+    sock.downloadMediaMessage = (m) => downloadMediaMessage(m, 'buffer', {}, { logger: pino({ level: 'silent' }), reuploadRequest: sock.updateMediaMessage });
     pairingRequested = false;
 
     sock.ev.on('connection.update', async (update) => {
@@ -385,13 +387,16 @@ async function startBot() {
         const { id: groupJid, participants, action } = update;
         if (!groupJid || !Array.isArray(participants)) return;
         
-        const botNum = sock.user?.id?.split('@')[0].split(':')[0];
-        if (botNum && participants.some(p => p.split('@')[0].split(':')[0] === botNum) && action === 'add') {
+        // Baileys baru mengirim peserta sebagai objek { id, phoneNumber }, bukan teks
+        const members = participants.map((p) => (typeof p === 'string' ? { id: p } : p)).filter((p) => p?.id);
+        const botNums = [sock.user?.id, sock.user?.lid].filter(Boolean).map((j) => j.split('@')[0].split(':')[0]);
+        const isBot = (j) => !!j && botNums.includes(j.split('@')[0].split(':')[0]);
+        if (action === 'add' && members.some((p) => isBot(p.id) || isBot(p.phoneNumber))) {
             await groupLock.handleLockedGroup(sock, groupJid, '(Grup Baru)', BOT_CONFIG, 'bot-added');
             return;
         }
 
-        for (const userJid of participants) {
+        for (const { id: userJid } of members) {
             if (action === 'add') {
                 stats.trackJoin(groupJid, userJid);
                 await welcome.sendWelcome(sock, groupJid, userJid, BOT_CONFIG);
@@ -406,7 +411,7 @@ async function startBot() {
 
 autoMaintenance.start();
 import('@kaze012/ichigo-baileys').then((baileys) => {
-    ({ default: makeWASocket, useMultiFileAuthState, DisconnectReason, fetchLatestBaileysVersion, makeCacheableSignalKeyStore } = baileys);
+    ({ default: makeWASocket, useMultiFileAuthState, DisconnectReason, fetchLatestBaileysVersion, makeCacheableSignalKeyStore, downloadMediaMessage } = baileys);
     return startBot();
 }).catch(e => { logger.error({ err: e.message }, 'Fatal'); process.exit(1); });
 
