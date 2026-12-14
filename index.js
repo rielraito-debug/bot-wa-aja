@@ -31,6 +31,7 @@ const configCommands = require('./lib/configCommands');
 const roleCommands = require('./lib/roleCommands');
 const groupLock = require('./lib/groupLock');
 const autoMaintenance = require('./lib/autoMaintenance');
+const menu = require('./lib/menu');
 
 // ==========================================
 // CONFIG LOADER
@@ -127,17 +128,9 @@ register('ping', async (sock, msg) => {
     const latency = Date.now() - (msg.messageTimestamp * 1000 || Date.now());
     await sock.sendMessage(msg.key.remoteJid, { text: `🏓 Pong!\n⏱️ Latency: ${Math.abs(latency)}ms` });
 });
-register('help', async (sock, msg, args, ctx, botConfig) => {
-    const from = msg.key.remoteJid;
-    const userRole = roles.getRole(ctx.senderNorm, botConfig);
-    const prefix = botConfig.bot?.prefix || '.';
-    let txt = `📖 *DAFTAR PERINTAH*\n\n`;
-    for (const [name, cmd] of commands.entries()) {
-        const allowed = cmd.ownerOnly ? userRole === roles.ROLES.PRIMARY : roles.hasPermission(userRole, cmd.permission);
-        if (allowed) txt += `${prefix}${name}, `;
-    }
-    await sock.sendMessage(from, { text: txt });
-});
+const helpHandler = (sock, msg, args, ctx, botConfig) => menu.sendMenu(sock, msg, commands, ctx, botConfig);
+register('help', helpHandler);
+register('menu', helpHandler, { permission: 'cmd:help' });
 
 // AFK
 register('afk', afk.cmdAfk);
