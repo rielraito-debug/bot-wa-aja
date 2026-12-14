@@ -194,7 +194,11 @@ function applyPatch(patch) {
 // ==========================================
 const safeAll = (sql, params = []) => { try { return db.prepare(sql).all(...params); } catch { return []; } };
 const safeGet = (sql, params = [], fallback = {}) => { try { return db.prepare(sql).get(...params) || fallback; } catch { return fallback; } };
-const num = (jid) => String(jid || '').split('@')[0].split(':')[0];
+// Tampilkan nomor HP asli, bukan angka LID
+const num = (jid) => {
+    const id = String(jid || '').split('@')[0].split(':')[0];
+    return safeGet('SELECT pn FROM lid_map WHERE lid=?', [id]).pn || id;
+};
 
 function readStatus() {
     const base = { state: 'offline', connected: false, alive: false, uptime: 0, botNumber: '', botName: '', version: PKG.version || '1.0.0', rss: 0, heapUsed: 0, heapTotal: 0, external: 0, pid: null, heartbeatAge: null };

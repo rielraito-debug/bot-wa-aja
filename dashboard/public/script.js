@@ -657,7 +657,7 @@ function wire() {
         } catch (err) { toast(err.message, 'error'); }
     });
     $('#uLock').addEventListener('change', async (e) => {
-        try { await api('/api/groups/lock-action', { method: 'POST', json: { action: e.target.value } }); S.cfg.security.lockAction = e.target.value; S.snapshot = snapshotOf(); paintAll(); refreshDirty(); toast('Aksi grup tak dikenal disimpan.'); }
+        try { await api('/api/groups/lock-action', { method: 'POST', json: { action: e.target.value } }); S.cfg.security.lockAction = e.target.value; const saved = JSON.parse(S.snapshot); saved.security.lockAction = e.target.value; S.snapshot = JSON.stringify(saved); paintAll(); refreshDirty(); toast('Aksi grup tak dikenal disimpan.'); }
         catch (err) { toast(err.message, 'error'); }
     });
 

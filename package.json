@@ -4,7 +4,7 @@
   "description": "Bot WhatsApp lengkap: AI, moderasi, ekonomi, minigame, dashboard, auto-lock, stats Discord-style",
   "main": "index.js",
   "scripts": {
-    "start": "node --expose-gc --max-old-space-size=350 --max-semi-space-size=16 index.js",
+    "start": "node supervisor.js",
     "start:plain": "node index.js",
     "dashboard": "node --max-old-space-size=120 dashboard/server.js",
     "supervisor": "node supervisor.js",

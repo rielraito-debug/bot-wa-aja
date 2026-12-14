@@ -52,6 +52,8 @@ function loadConfig() {
                 ai: { provider: 'gemini', apiKey: '' },
                 security: { lockAction: process.env.LOCK_ACTION || 'ignore' }
             };
+            // Simpan ke file, kalau tidak .toggle / .setwelcome dkk gagal selama dashboard belum pernah dibuka
+            fs.writeFileSync(CONFIG_PATH, JSON.stringify(BOT_CONFIG, null, 2), { flag: 'wx' });
             return;
         }
         BOT_CONFIG = JSON.parse(fs.readFileSync(CONFIG_PATH, 'utf-8'));
@@ -252,9 +254,15 @@ async function handleMessage(sock, msg) {
     if (!msg.message || msg.key.fromMe) return;
     const from = msg.key.remoteJid;
     const sender = msg.key.participant || msg.key.remoteJid;
-    if (!from || !sender || from === 'status@broadcast') return;
+    if (!from || !sender || from.endsWith('@broadcast') || from.endsWith('@newsletter')) return;
+
+    msg.isAlbumItem = !!msg.message.associatedChildMessage || msg.message.messageContextInfo?.messageAssociation?.associationType === 1;
+    msg.message = helpers.unwrapMessage(msg.message);
+    if (!helpers.isChatMessage(msg.message)) return;
 
     roles.rememberLid(sender, msg.key.participant ? msg.key.participantAlt : msg.key.remoteJidAlt);
+    const info = Object.values(msg.message).find((v) => v?.contextInfo)?.contextInfo;
+    for (const j of [...(info?.mentionedJid || []), info?.participant]) roles.rememberLid(j);
     const senderNorm = helpers.normalizeJid(sender);
     const text = helpers.extractText(msg);
     const prefix = BOT_CONFIG.bot?.prefix || '.';
@@ -336,6 +344,7 @@ async function startBot() {
         version, auth: { creds: state.creds, keys: makeCacheableSignalKeyStore(state.keys, pino({ level: 'silent' })) },
         logger: pino({ level: 'silent' }), printQRInTerminal: false, browser: ['Bot WA', 'Chrome', '1.0.0']
     });
+    roles.useRealJids(sock);
     currentSock = sock;
     // Dipakai stiker, HD, dan setbanner: unduh media dari pesan sebagai buffer
     sock.downloadMediaMessage = (m) => downloadMediaMessage(m, 'buffer', {}, { logger: pino({ level: 'silent' }), reuploadRequest: sock.updateMediaMessage });
@@ -363,7 +372,10 @@ async function startBot() {
             writeStatus();
             const statusCode = (lastDisconnect?.error instanceof Boom) ? lastDisconnect.error.output?.statusCode : null;
             if (statusCode !== DisconnectReason.loggedOut) setTimeout(startBot, 5000);
-            else process.exit(1);
+            else {
+                logger.error('Sesi logout. Hapus folder auth_info_baileys lalu jalankan ulang untuk login lagi.');
+                setTimeout(() => process.exit(78), 500); // 78 = supervisor jangan restart
+            }
         } else if (connection === 'open') {
             logger.info(`✅ Bot terhubung sebagai ${sock.user?.id}`);
             botConnected = true;
@@ -389,6 +401,7 @@ async function startBot() {
         
         // Baileys baru mengirim peserta sebagai objek { id, phoneNumber }, bukan teks
         const members = participants.map((p) => (typeof p === 'string' ? { id: p } : p)).filter((p) => p?.id);
+        for (const p of members) roles.rememberLid(p.id, p.phoneNumber);
         const botNums = [sock.user?.id, sock.user?.lid].filter(Boolean).map((j) => j.split('@')[0].split(':')[0]);
         const isBot = (j) => !!j && botNums.includes(j.split('@')[0].split(':')[0]);
         if (action === 'add' && members.some((p) => isBot(p.id) || isBot(p.phoneNumber))) {
@@ -396,13 +409,16 @@ async function startBot() {
             return;
         }
 
-        for (const { id: userJid } of members) {
+        if (!groupLock.isWhitelisted(groupJid)) return; // grup terkunci: jangan kirim apa pun
+
+        for (const { id: userJid, phoneNumber } of members) {
+            if (isBot(userJid) || isBot(phoneNumber)) continue;
             if (action === 'add') {
                 stats.trackJoin(groupJid, userJid);
                 await welcome.sendWelcome(sock, groupJid, userJid, BOT_CONFIG);
             } else if (action === 'remove') {
                 await welcome.sendGoodbye(sock, groupJid, userJid, BOT_CONFIG);
-                try { stmts.resetWarn.run(groupJid, userJid); } catch {}
+                try { stmts.resetWarn.run(groupJid, helpers.normalizeJid(userJid)); } catch {}
             }
         }
     });
