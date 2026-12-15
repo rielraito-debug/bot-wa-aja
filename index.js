@@ -22,6 +22,7 @@ const imageEnhance = require('./lib/imageEnhance');
 const welcome = require('./lib/welcome');
 const groupUtils = require('./lib/groupUtils');
 const videoSearch = require('./lib/videoSearch');
+const waifu = require('./lib/waifu');
 const spotify = require('./lib/spotify');
 const economy = require('./lib/economy');
 const taruhan = require('./lib/taruhan');
@@ -156,6 +157,7 @@ register('s', sticker.cmdSticker);
 register('hd', imageEnhance.cmdEnhance);
 register('enhance', imageEnhance.cmdEnhance);
 register('video', videoSearch.cmdVideoSearch);
+register('waifu', waifu.cmdWaifu);
 register('spotify', spotify.cmdSpotify);
 
 // Ekonomi
