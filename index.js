@@ -28,6 +28,8 @@ const economy = require('./lib/economy');
 const taruhan = require('./lib/taruhan');
 const tebak = require('./lib/tebak');
 const minigame = require('./lib/minigame');
+const shop = require('./lib/shop');
+const auction = require('./lib/auction');
 const stats = require('./lib/stats');
 const groupRoles = require('./lib/groupRoles');
 const configCommands = require('./lib/configCommands');
@@ -189,6 +191,17 @@ register('inventory', minigame.cmdInventory);
 register('inv', minigame.cmdInventory);
 register('jual', minigame.cmdSell);
 
+// Shop
+register('shop', shop.cmdShop);
+register('toko', shop.cmdShop, { permission: 'cmd:shop' });
+register('beli', shop.cmdBuy);
+
+// Lelang
+register('lelang', auction.cmdLelang, { groupOnly: true });
+register('bid', auction.cmdBid, { groupOnly: true });
+register('lelangaktif', auction.cmdLelangAktif, { groupOnly: true });
+register('batallelang', auction.cmdBatalLelang, { groupOnly: true });
+
 // Stats
 register('profil', stats.cmdProfile);
 register('profile', stats.cmdProfile);
@@ -258,6 +271,8 @@ const FEATURE_GATES = {
     spotify: 'spotify',
     daily: 'economy', work: 'economy', transfer: 'economy', saldo: 'economy', balance: 'economy', lb: 'economy', leaderboard: 'economy',
     tebakanime: 'economy', tebakgambar: 'economy', slot: 'economy', koin: 'economy', dadu: 'economy', suit: 'economy', mancing: 'economy', nanem: 'economy', tambang: 'economy', inventory: 'economy', inv: 'economy', jual: 'economy',
+    shop: 'economy', toko: 'economy', beli: 'economy',
+    lelang: 'economy', bid: 'economy', lelangaktif: 'economy', batallelang: 'economy',
     afk: 'afk', back: 'afk', afklist: 'afk',
 };
 const FEATURE_LABELS = { ai: 'AI Chat', sticker: 'Stiker & HD', video: 'Cari Video', spotify: 'Spotify', economy: 'Game & Fun', afk: 'AFK' };
@@ -405,6 +420,7 @@ async function startBot() {
             autoMaintenance.setNotifier(async (text) => {
                 if (BOT_CONFIG.owner?.number && currentSock) await currentSock.sendMessage(`${BOT_CONFIG.owner.number}@s.whatsapp.net`, { text });
             });
+            auction.init(sock);
             setTimeout(() => groupLock.scanOnConnect(sock, BOT_CONFIG), 5000);
         }
     });
