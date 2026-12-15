@@ -24,6 +24,7 @@ const groupUtils = require('./lib/groupUtils');
 const videoSearch = require('./lib/videoSearch');
 const spotify = require('./lib/spotify');
 const economy = require('./lib/economy');
+const taruhan = require('./lib/taruhan');
 const minigame = require('./lib/minigame');
 const stats = require('./lib/stats');
 const groupRoles = require('./lib/groupRoles');
@@ -167,6 +168,10 @@ register('lb', economy.cmdLeaderboard);
 register('leaderboard', economy.cmdLeaderboard);
 
 // Minigame
+register('slot', taruhan.slot);
+register('koin', taruhan.koin);
+register('dadu', taruhan.dadu);
+register('suit', taruhan.suit);
 register('mancing', minigame.cmdMancing);
 register('nanem', minigame.cmdNanem);
 register('tambang', minigame.cmdTambang);
@@ -242,7 +247,7 @@ const FEATURE_GATES = {
     video: 'video',
     spotify: 'spotify',
     daily: 'economy', work: 'economy', transfer: 'economy', saldo: 'economy', balance: 'economy', lb: 'economy', leaderboard: 'economy',
-    mancing: 'economy', nanem: 'economy', tambang: 'economy', inventory: 'economy', inv: 'economy', jual: 'economy',
+    slot: 'economy', koin: 'economy', dadu: 'economy', suit: 'economy', mancing: 'economy', nanem: 'economy', tambang: 'economy', inventory: 'economy', inv: 'economy', jual: 'economy',
     afk: 'afk', back: 'afk', afklist: 'afk',
 };
 const FEATURE_LABELS = { ai: 'AI Chat', sticker: 'Stiker & HD', video: 'Cari Video', spotify: 'Spotify', economy: 'Game & Fun', afk: 'AFK' };
