@@ -37,6 +37,13 @@ const roleCommands = require('./lib/roleCommands');
 const groupLock = require('./lib/groupLock');
 const autoMaintenance = require('./lib/autoMaintenance');
 const menu = require('./lib/menu');
+const level = require('./lib/level');
+const pet = require('./lib/pet');
+const downloader = require('./lib/downloader');
+const utilitas = require('./lib/utilitas');
+const remind = require('./lib/remind');
+const filters = require('./lib/filters');
+const kartu = require('./lib/kartu');
 
 // ==========================================
 // CONFIG LOADER
@@ -184,6 +191,34 @@ register('slot', taruhan.slot);
 register('koin', taruhan.koin);
 register('dadu', taruhan.dadu);
 register('suit', taruhan.suit);
+register('blackjack', kartu.cmdBlackjack);
+register('hit', kartu.cmdHit);
+register('stand', kartu.cmdStand);
+register('tebakangka', kartu.cmdTebakAngka);
+register('angka', kartu.cmdAngka);
+register('pet', pet.cmdPet);
+register('adopt', pet.cmdAdopt);
+register('feed', pet.cmdFeed);
+register('train', pet.cmdTrain);
+register('petjual', pet.cmdPetSell);
+register('rank', level.cmdRank, { groupOnly: true });
+register('level', level.cmdRank, { groupOnly: true });
+register('toplevel', level.cmdTopLevel, { groupOnly: true });
+
+// --- Downloader & Utilitas ---
+register('tiktok', downloader.cmdTiktok);
+register('ig', downloader.cmdInstagram);
+register('yt', downloader.cmdYoutube);
+register('translate', utilitas.cmdTranslate);
+register('terjemah', utilitas.cmdTranslate);
+register('cuaca', utilitas.cmdCuaca);
+register('kurs', utilitas.cmdKurs);
+register('remind', remind.cmdRemind);
+
+// --- Moderasi tambahan (admin grup) ---
+register('antitoxic', filters.cmdAntiToxic, { groupOnly: true });
+register('antivirtex', filters.cmdAntiVirtex, { groupOnly: true });
+register('autoreply', filters.cmdAutoReply, { groupOnly: true });
 register('mancing', minigame.cmdMancing);
 register('nanem', minigame.cmdNanem);
 register('tambang', minigame.cmdTambang);
@@ -273,6 +308,10 @@ const FEATURE_GATES = {
     tebakanime: 'economy', tebakgambar: 'economy', slot: 'economy', koin: 'economy', dadu: 'economy', suit: 'economy', mancing: 'economy', nanem: 'economy', tambang: 'economy', inventory: 'economy', inv: 'economy', jual: 'economy',
     shop: 'economy', toko: 'economy', beli: 'economy',
     lelang: 'economy', bid: 'economy', lelangaktif: 'economy', batallelang: 'economy',
+    blackjack: 'economy', hit: 'economy', stand: 'economy', tebakangka: 'economy', angka: 'economy',
+    pet: 'economy', adopt: 'economy', feed: 'economy', train: 'economy', petjual: 'economy',
+    rank: 'economy', level: 'economy', toplevel: 'economy',
+    tiktok: 'video', ig: 'video', yt: 'video',
     afk: 'afk', back: 'afk', afklist: 'afk',
 };
 const FEATURE_LABELS = { ai: 'AI Chat', sticker: 'Stiker & HD', video: 'Cari Video', spotify: 'Spotify', economy: 'Game & Fun', afk: 'AFK' };
@@ -314,14 +353,19 @@ async function handleMessage(sock, msg) {
     await afk.checkWelcomeBack(sock, msg, BOT_CONFIG);
     await afk.checkMentionsForAfk(sock, msg, BOT_CONFIG);
 
-    // 4. Auto Moderate
+    // 4. Auto Moderate (anti-virtex & kata kasar lebih dulu, lalu antilink/antispam)
+    if (await filters.checkMessage(sock, msg, BOT_CONFIG)) return;
     if (await moderation.autoModerate(sock, msg, BOT_CONFIG)) return;
 
     // 5. Command Parsing
     if (!text) return;
     if (!text.startsWith(prefix)) {
         // Jawaban tebak gambar diketik tanpa titik
-        if (BOT_CONFIG.bot?.mode !== 'self' || roles.getRole(senderNorm, BOT_CONFIG) !== roles.ROLES.PUBLIC) await tebak.checkAnswer(sock, msg, text);
+        if (BOT_CONFIG.bot?.mode !== 'self' || roles.getRole(senderNorm, BOT_CONFIG) !== roles.ROLES.PUBLIC) {
+            await tebak.checkAnswer(sock, msg, text);
+            if (BOT_CONFIG.features?.economy !== false) await level.onMessage(sock, msg, text).catch((e) => logger.error({ err: e.message }, 'level'));
+            await filters.autoReply(sock, msg, text).catch((e) => logger.error({ err: e.message }, 'autoreply'));
+        }
         return;
     }
     const args = text.slice(prefix.length).trim().split(/\s+/);
@@ -462,6 +506,7 @@ async function startBot() {
 }
 
 autoMaintenance.start();
+remind.start(() => (botConnected ? currentSock : null));
 import('@kaze012/ichigo-baileys').then((baileys) => {
     ({ default: makeWASocket, useMultiFileAuthState, DisconnectReason, fetchLatestBaileysVersion, makeCacheableSignalKeyStore, downloadMediaMessage } = baileys);
     return startBot();
