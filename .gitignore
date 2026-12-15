@@ -4,6 +4,7 @@ dashboard/config.json
 dashboard/uploads/*
 !dashboard/uploads/.gitkeep
 data/*.db
+data/tebak/
 data/*.db-shm
 data/*.db-wal
 logs/

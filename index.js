@@ -26,6 +26,7 @@ const waifu = require('./lib/waifu');
 const spotify = require('./lib/spotify');
 const economy = require('./lib/economy');
 const taruhan = require('./lib/taruhan');
+const tebak = require('./lib/tebak');
 const minigame = require('./lib/minigame');
 const stats = require('./lib/stats');
 const groupRoles = require('./lib/groupRoles');
@@ -170,6 +171,13 @@ register('lb', economy.cmdLeaderboard);
 register('leaderboard', economy.cmdLeaderboard);
 
 // Minigame
+register('tebakanime', tebak.cmdTebakAnime);
+register('tebakgambar', tebak.cmdTebakGambar);
+register('hint', tebak.cmdHint);
+register('nyerah', tebak.cmdNyerah);
+register('addtebak', tebak.cmdAddTebak);
+register('listtebak', tebak.cmdListTebak);
+register('deltebak', tebak.cmdDelTebak);
 register('slot', taruhan.slot);
 register('koin', taruhan.koin);
 register('dadu', taruhan.dadu);
@@ -249,7 +257,7 @@ const FEATURE_GATES = {
     video: 'video',
     spotify: 'spotify',
     daily: 'economy', work: 'economy', transfer: 'economy', saldo: 'economy', balance: 'economy', lb: 'economy', leaderboard: 'economy',
-    slot: 'economy', koin: 'economy', dadu: 'economy', suit: 'economy', mancing: 'economy', nanem: 'economy', tambang: 'economy', inventory: 'economy', inv: 'economy', jual: 'economy',
+    tebakanime: 'economy', tebakgambar: 'economy', slot: 'economy', koin: 'economy', dadu: 'economy', suit: 'economy', mancing: 'economy', nanem: 'economy', tambang: 'economy', inventory: 'economy', inv: 'economy', jual: 'economy',
     afk: 'afk', back: 'afk', afklist: 'afk',
 };
 const FEATURE_LABELS = { ai: 'AI Chat', sticker: 'Stiker & HD', video: 'Cari Video', spotify: 'Spotify', economy: 'Game & Fun', afk: 'AFK' };
@@ -295,7 +303,12 @@ async function handleMessage(sock, msg) {
     if (await moderation.autoModerate(sock, msg, BOT_CONFIG)) return;
 
     // 5. Command Parsing
-    if (!text || !text.startsWith(prefix)) return;
+    if (!text) return;
+    if (!text.startsWith(prefix)) {
+        // Jawaban tebak gambar diketik tanpa titik
+        if (BOT_CONFIG.bot?.mode !== 'self' || roles.getRole(senderNorm, BOT_CONFIG) !== roles.ROLES.PUBLIC) await tebak.checkAnswer(sock, msg, text);
+        return;
+    }
     const args = text.slice(prefix.length).trim().split(/\s+/);
     const cmd = (args.shift() || '').toLowerCase();
     const command = commands.get(cmd);
