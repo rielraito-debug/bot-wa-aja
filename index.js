@@ -45,6 +45,7 @@ const utilitas = require('./lib/utilitas');
 const remind = require('./lib/remind');
 const filters = require('./lib/filters');
 const kartu = require('./lib/kartu');
+const rugi = require('./lib/rugi');
 
 // ==========================================
 // CONFIG LOADER
@@ -199,6 +200,7 @@ register('hit', kartu.cmdHit);
 register('stand', kartu.cmdStand);
 register('tebakangka', kartu.cmdTebakAngka);
 register('angka', kartu.cmdAngka);
+register('rugi', rugi.cmdRugi);
 register('pet', pet.cmdPet);
 register('adopt', pet.cmdAdopt);
 register('feed', pet.cmdFeed);
@@ -313,7 +315,7 @@ const FEATURE_GATES = {
     tebakanime: 'economy', tebakgambar: 'economy', slot: 'economy', koin: 'economy', dadu: 'economy', suit: 'economy', mancing: 'economy', nanem: 'economy', tambang: 'economy', inventory: 'economy', inv: 'economy', jual: 'economy', dungeon: 'economy', berburu: 'economy',
     shop: 'economy', toko: 'economy', beli: 'economy',
     lelang: 'economy', bid: 'economy', lelangaktif: 'economy', batallelang: 'economy',
-    blackjack: 'economy', hit: 'economy', stand: 'economy', tebakangka: 'economy', angka: 'economy',
+    blackjack: 'economy', hit: 'economy', stand: 'economy', tebakangka: 'economy', angka: 'economy', rugi: 'economy',
     pet: 'economy', adopt: 'economy', feed: 'economy', train: 'economy', petjual: 'economy',
     rank: 'economy', level: 'economy', toplevel: 'economy',
     tiktok: 'video', ig: 'video', yt: 'video',
