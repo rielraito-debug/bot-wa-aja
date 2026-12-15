@@ -280,6 +280,8 @@ register('setantispam', configCommands.cmdSetAntispam);
 
 // Role Commands
 register('resetuang', economy.cmdResetUang, { ownerOnly: true, groupOnly: true });
+register('resetinv', economy.cmdResetInv, { ownerOnly: true, groupOnly: true });
+register('resetinventory', economy.cmdResetInv, { ownerOnly: true, groupOnly: true, permission: 'cmd:resetinv' });
 register('addcoowner', roleCommands.cmdAddCoowner, { ownerOnly: true });
 register('removecoowner', roleCommands.cmdRemoveCoowner, { ownerOnly: true });
 register('listcoowner', roleCommands.cmdListCoowner, { ownerOnly: true });
