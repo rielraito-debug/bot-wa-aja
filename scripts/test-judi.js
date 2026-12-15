@@ -1,4 +1,4 @@
-// Tes aturan judi (taruhan tanpa batas, all in, saldo minus, jeda 30 detik, rapor rugi) pada database sementara.
+// Tes aturan judi (taruhan maks 1 juta, all in, kunci judi saat minus, jeda 30 detik, rapor rugi) pada database sementara.
 // Jalankan: npm run test:judi
 const fs = require('fs');
 const os = require('os');
@@ -39,18 +39,21 @@ const WIN = [0.1], LOSE = [0.9];
     // 1. jeda judi 30 detik
     assert.strictEqual(taruhan.JUDI_COOLDOWN_MS, 30_000);
 
-    // 2. parseBet: all in, tanpa batas atas, batas bawah, input tidak valid
+    // 2. parseBet: all in, batas atas 1 juta, batas bawah, input tidak valid
     setBal(1, 1234);
     assert.deepStrictEqual(taruhan.parseBet('all', jidOf(1)), { bet: 1234, allIn: true });
     for (const w of ['ALL', 'allin', 'all-in', 'semua']) assert.strictEqual(taruhan.parseBet(w, jidOf(1)).bet, 1234, w);
     assert.strictEqual(taruhan.parseBet('1.000', jidOf(1)).bet, 1000);
-    assert.strictEqual(taruhan.parseBet('9999999', jidOf(1)).bet, 9_999_999, 'batas 5000 lama harus hilang');
+    assert.strictEqual(taruhan.parseBet('1.000.000', jidOf(1)).bet, 1_000_000, 'tepat di batas boleh');
+    assert(taruhan.parseBet('1000001', jidOf(1)).error.includes('terlalu besar'), 'di atas 1 juta ditolak');
     for (const bad of ['9', '0', '-50', '10.5', 'abc', '', undefined]) assert.strictEqual(taruhan.parseBet(bad, jidOf(1)).bet, undefined, `harus ditolak: ${bad}`);
-    assert(taruhan.parseBet('1000000000001', jidOf(1)).error.includes('terlalu besar'));
+    setBal(4, 5_000_000);
+    assert.deepStrictEqual(taruhan.parseBet('all', jidOf(4)), { bet: 1_000_000, allIn: true }, 'all in dibatasi 1 juta');
     setBal(2, 5);
     assert(taruhan.parseBet('all', jidOf(2)).error.includes('All in butuh saldo minimal'));
     setBal(3, -500);
-    assert(taruhan.parseBet('all', jidOf(3)).error, 'saldo minus tidak bisa all in');
+    assert(taruhan.parseBet('all', jidOf(3)).error.includes('minus'), 'saldo minus tidak bisa berjudi');
+    assert(taruhan.parseBet('100', jidOf(3)).error.includes('minus'), 'minus ditolak walau taruhan angka');
 
     // 3. pembulatan hadiah memakai bilangan bulat (45 x 1.4 harus 63, bukan 62)
     assert.strictEqual(taruhan.payout(45, 1.4), 63);
@@ -58,7 +61,7 @@ const WIN = [0.1], LOSE = [0.9];
     assert.strictEqual(taruhan.payout(100, 10), 1000);
     assert.strictEqual(taruhan.payout(100, 0), 0);
 
-    // 4. taruhan lebih dari 5000 (batas lama) sekarang boleh
+    // 4. taruhan besar di bawah 1 juta boleh
     setBal(10, 100_000);
     queue = [...WIN];
     await taruhan.koin(sock, mk(10), ['50000', 'angka']);
@@ -83,7 +86,7 @@ const WIN = [0.1], LOSE = [0.9];
     await taruhan.koin(sock, mk(11), ['abc', 'angka']); // format salah
     assert(last().includes('Format'), last());
     assert.strictEqual(taruhan.judiWait(jidOf(11)), 0, 'format salah tidak boleh memakai jeda');
-    assert(last().includes('tanpa batas maksimal') && last().includes('all'));
+    assert(last().includes('1.000.000') && last().includes('all'));
 
     // 6. all in: kalah -> saldo 0; menang -> saldo 1.9x
     skip(); setBal(20, 1000);
@@ -102,11 +105,27 @@ const WIN = [0.1], LOSE = [0.9];
     await taruhan.koin(sock, mk(30), ['1000', 'angka']);
     assert.strictEqual(bal(30), -900);
     assert(last().includes('HUTANG 900'), last());
-    // saldo yang minus tetap bisa lanjut berjudi; menang menutup hutang
+    // saldo yang minus TIDAK bisa berjudi lagi di semua game, saldo tidak berubah
     skip();
+    for (const play of [
+        () => taruhan.koin(sock, mk(30), ['1000', 'angka']),
+        () => taruhan.slot(sock, mk(30), ['100']),
+        () => taruhan.dadu(sock, mk(30), ['100', 'besar']),
+        () => taruhan.suit(sock, mk(30), ['100', 'batu']),
+        () => kartu.cmdBlackjack(sock, mk(30), ['100']),
+        () => kartu.cmdTebakAngka(sock, mk(30), ['100']),
+    ]) {
+        await play();
+        assert(last().includes('tidak bisa berjudi') && last().includes('minus 900'), last());
+        assert.strictEqual(bal(30), -900);
+    }
+    assert.strictEqual(taruhan.judiWait(jidOf(30)), 0, 'ditolak karena minus tidak memakai jeda');
+    // setelah hutang lunas (saldo >= 0) boleh berjudi lagi; menang tercatat
+    setBal(30, 0);
     queue = [...WIN];
     await taruhan.koin(sock, mk(30), ['1000', 'angka']);
-    assert.strictEqual(bal(30), -900 - 1000 + 1900);
+    assert.strictEqual(bal(30), -1000 + 1900);
+    setBal(30, -900); // kembalikan ke kondisi semula untuk tes rapor di bawah
     // .balance menampilkan hutang
     setBal(31, -2500);
     await economy.cmdBalance(sock, mk(31));
