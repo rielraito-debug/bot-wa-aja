@@ -279,6 +279,7 @@ register('setantilink', configCommands.cmdSetAntilink);
 register('setantispam', configCommands.cmdSetAntispam);
 
 // Role Commands
+register('resetuang', economy.cmdResetUang, { ownerOnly: true, groupOnly: true });
 register('addcoowner', roleCommands.cmdAddCoowner, { ownerOnly: true });
 register('removecoowner', roleCommands.cmdRemoveCoowner, { ownerOnly: true });
 register('listcoowner', roleCommands.cmdListCoowner, { ownerOnly: true });

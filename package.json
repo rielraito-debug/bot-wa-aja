@@ -15,7 +15,8 @@
     "check:commands": "node scripts/check-commands.js",
     "test": "npm run check:commands && npm run test:dashboard && npm run test:judi",
     "test:dungeon": "node scripts/test-dungeon.js",
-    "test:judi": "node scripts/test-judi.js"
+    "test:judi": "node scripts/test-judi.js",
+    "test:batas": "node scripts/test-batas.js"
   },
   "dependencies": {
     "@hapi/boom": "^10.0.1",
