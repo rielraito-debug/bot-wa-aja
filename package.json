@@ -13,7 +13,8 @@
     "test:db": "node scripts/test-db.js",
     "test:dashboard": "node scripts/test-dashboard.js",
     "check:commands": "node scripts/check-commands.js",
-    "test": "npm run check:commands && npm run test:dashboard"
+    "test": "npm run check:commands && npm run test:dashboard",
+    "test:dungeon": "node scripts/test-dungeon.js"
   },
   "dependencies": {
     "@hapi/boom": "^10.0.1",
