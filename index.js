@@ -28,6 +28,7 @@ const economy = require('./lib/economy');
 const taruhan = require('./lib/taruhan');
 const tebak = require('./lib/tebak');
 const minigame = require('./lib/minigame');
+const dungeon = require('./lib/dungeon');
 const shop = require('./lib/shop');
 const auction = require('./lib/auction');
 const stats = require('./lib/stats');
@@ -190,6 +191,8 @@ register('tambang', minigame.cmdTambang);
 register('inventory', minigame.cmdInventory);
 register('inv', minigame.cmdInventory);
 register('jual', minigame.cmdSell);
+register('dungeon', dungeon.cmdDungeon);
+register('berburu', dungeon.cmdDungeon, { permission: 'cmd:dungeon' });
 
 // Shop
 register('shop', shop.cmdShop);
@@ -270,7 +273,7 @@ const FEATURE_GATES = {
     video: 'video',
     spotify: 'spotify',
     daily: 'economy', work: 'economy', transfer: 'economy', saldo: 'economy', balance: 'economy', lb: 'economy', leaderboard: 'economy',
-    tebakanime: 'economy', tebakgambar: 'economy', slot: 'economy', koin: 'economy', dadu: 'economy', suit: 'economy', mancing: 'economy', nanem: 'economy', tambang: 'economy', inventory: 'economy', inv: 'economy', jual: 'economy',
+    tebakanime: 'economy', tebakgambar: 'economy', slot: 'economy', koin: 'economy', dadu: 'economy', suit: 'economy', mancing: 'economy', nanem: 'economy', tambang: 'economy', inventory: 'economy', inv: 'economy', jual: 'economy', dungeon: 'economy', berburu: 'economy',
     shop: 'economy', toko: 'economy', beli: 'economy',
     lelang: 'economy', bid: 'economy', lelangaktif: 'economy', batallelang: 'economy',
     afk: 'afk', back: 'afk', afklist: 'afk',
