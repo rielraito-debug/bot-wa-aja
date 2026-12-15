@@ -45,6 +45,10 @@ const utilitas = require('./lib/utilitas');
 const remind = require('./lib/remind');
 const filters = require('./lib/filters');
 const kartu = require('./lib/kartu');
+const quest = require('./lib/quest');
+const bank = require('./lib/bank');
+const gacha = require('./lib/gacha');
+const backup = require('./lib/backup');
 const rugi = require('./lib/rugi');
 
 // ==========================================
@@ -200,6 +204,16 @@ register('hit', kartu.cmdHit);
 register('stand', kartu.cmdStand);
 register('tebakangka', kartu.cmdTebakAngka);
 register('angka', kartu.cmdAngka);
+register('mines', kartu.cmdMines);
+register('buka', kartu.cmdBuka);
+register('cashout', kartu.cmdCashout);
+register('quest', quest.cmdQuest);
+register('misi', quest.cmdQuest);
+register('bank', bank.cmdBank);
+register('deposit', bank.cmdDeposit);
+register('tarik', bank.cmdTarik);
+register('rob', bank.cmdRob, { groupOnly: true });
+register('gacha', gacha.cmdGacha);
 register('rugi', rugi.cmdRugi);
 register('pet', pet.cmdPet);
 register('adopt', pet.cmdAdopt);
@@ -292,6 +306,7 @@ register('lockstatus', groupLock.cmdLockStatus);
 register('setlockaction', groupLock.cmdSetLockAction, { ownerOnly: true });
 
 // Owner
+register('backup', backup.cmdBackup, { ownerOnly: true });
 register('restart', async (sock, msg) => {
     await sock.sendMessage(msg.key.remoteJid, { text: '🔄 Restarting bot...' });
     setTimeout(() => process.exit(0), 1000);
@@ -318,6 +333,7 @@ const FEATURE_GATES = {
     blackjack: 'economy', hit: 'economy', stand: 'economy', tebakangka: 'economy', angka: 'economy', rugi: 'economy',
     pet: 'economy', adopt: 'economy', feed: 'economy', train: 'economy', petjual: 'economy',
     rank: 'economy', level: 'economy', toplevel: 'economy',
+    mines: 'economy', buka: 'economy', cashout: 'economy', quest: 'economy', misi: 'economy', bank: 'economy', deposit: 'economy', tarik: 'economy', rob: 'economy', gacha: 'economy',
     tiktok: 'video', ig: 'video', yt: 'video',
     afk: 'afk', back: 'afk', afklist: 'afk',
 };
@@ -514,6 +530,7 @@ async function startBot() {
 
 autoMaintenance.start();
 remind.start(() => (botConnected ? currentSock : null));
+backup.start(() => (botConnected ? currentSock : null), () => BOT_CONFIG);
 import('@kaze012/ichigo-baileys').then((baileys) => {
     ({ default: makeWASocket, useMultiFileAuthState, DisconnectReason, fetchLatestBaileysVersion, makeCacheableSignalKeyStore, downloadMediaMessage } = baileys);
     return startBot();
