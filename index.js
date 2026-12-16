@@ -297,6 +297,7 @@ register('inventory', minigame.cmdInventory);
 register('inv', minigame.cmdInventory);
 register('jual', minigame.cmdSell);
 register('dungeon', dungeon.cmdDungeon);
+register('latihan', dungeon.cmdLatihan);
 register('berburu', dungeon.cmdDungeon, { permission: 'cmd:dungeon' });
 
 // Shop
