@@ -268,6 +268,7 @@ register('remind', remind.cmdRemind);
 // --- Moderasi tambahan (admin grup) ---
 register('antitoxic', filters.cmdAntiToxic, { groupOnly: true });
 register('antivirtex', filters.cmdAntiVirtex, { groupOnly: true });
+register('antisw', filters.cmdAntiSw, { groupOnly: true });
 register('autoreply', filters.cmdAutoReply, { groupOnly: true });
 register('mancing', minigame.cmdMancing);
 register('nanem', minigame.cmdNanem);
