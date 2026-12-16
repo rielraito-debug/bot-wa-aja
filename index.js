@@ -522,7 +522,15 @@ async function handleMessage(sock, msg) {
     const isJudi = JUDI_COMMANDS.has(cmd);
     const rateKey = isJudi ? 'judi-session' : isMiniGame ? 'minigame-session' : cmd;
     const rateMs = isJudi ? 50_000 : isMiniGame ? 30_000 : defaultCooldownMs;
-    if (!rateLimit.check(senderNorm, rateKey, rateMs).allowed) return;
+    const rateResult = rateLimit.check(senderNorm, rateKey, rateMs);
+    if (!rateResult.allowed) {
+        const sisaDetik = Math.max(1, Math.ceil(rateResult.remainingMs / 1000));
+        const labelCooldown = isJudi ? 'sesi judi' : isMiniGame ? 'mini game' : 'command';
+        await sock.sendMessage(from, {
+            text: `⏳ *COOLDOWN AKTIF*\n\nKamu sedang dalam jeda ${labelCooldown}. Coba lagi dalam *${sisaDetik} detik*.`
+        }).catch(() => {});
+        return;
+    }
 
     // 7b. Feature gate
     const gate = FEATURE_GATES[cmd];
