@@ -128,6 +128,31 @@ const CFG = { owner: { numbers: ['1'] }, coOwners: [], bot: {} };
     assert.ok(/tersimpan/.test(last()));
     await kuis.cmdAddSoal(sock, grpMsg(1), [], { text: '.addsoal kata ab1 | x', prefix: '.' });
     assert.ok(/3–20 huruf/.test(last()));
+    // kategori sejarah
+    const catOf = (id) => db.prepare('SELECT cat FROM kuis_soal WHERE q=?').get(id)?.cat;
+    assert.deepStrictEqual(kuis.resolveCat(['sejarah', 'rusia']), { cat: 'rusia' });
+    assert.deepStrictEqual(kuis.resolveCat(['sejarah', 'bangsa', 'Rusia']), { cat: 'rusia' });
+    assert.deepStrictEqual(kuis.resolveCat(['sejarah', 'dunia']), { cat: 'dunia' });
+    assert.deepStrictEqual(kuis.resolveCat(['sejarah']), { cat: 'sejarah' });
+    assert.deepStrictEqual(kuis.resolveCat(['cina']), { cat: 'tiongkok' });
+    assert.deepStrictEqual(kuis.resolveCat([]), { cat: null });
+    assert.ok(kuis.resolveCat(['mars']).error);
+    for (const c of ['dunia', 'indonesia', 'rusia']) assert.ok(db.prepare("SELECT COUNT(*) n FROM kuis_soal WHERE cat=?").get(c).n >= 10, c);
+    for (let i = 0; i < 15; i++) {
+        await kuis.cmdCerdas(sock, grpMsg(70), ['sejarah', 'rusia']);
+        assert.ok(/Sejarah Rusia/.test(last()), last());
+        const m = db.prepare("SELECT cat FROM kuis_soal WHERE kind='cerdas' AND cat='rusia' AND ? LIKE '%' || q || '%'").get(last());
+        assert.ok(m, 'soal berasal dari kategori rusia');
+        await kuis.cmdNyerah(sock, grpMsg(70));
+    }
+    await kuis.cmdCerdas(sock, grpMsg(70), ['sejarah', 'mars']);
+    assert.ok(/Kategori tidak dikenal/.test(last()));
+    await kuis.cmdCerdas(sock, grpMsg(70), ['list']);
+    assert.ok(/Sejarah Rusia/.test(last()) && /Sejarah Dunia/.test(last()));
+    await kuis.cmdAddSoal(sock, grpMsg(1), [], { text: '.addsoal cerdas:rusia Siapa tsar pertama? | Ivan IV', prefix: '.' });
+    assert.strictEqual(catOf('Siapa tsar pertama?'), 'rusia');
+    await kuis.cmdAddSoal(sock, grpMsg(1), [], { text: '.addsoal cerdas:mars x | y', prefix: '.' });
+    assert.ok(/Kategori tidak dikenal/.test(last()));
     // paksa soal tertentu: kosongkan lalu sisakan hanya soal baru
     db.prepare("DELETE FROM kuis_soal WHERE kind='cerdas' AND q!='Ibu kota Peru?'").run();
     const g = grpMsg(50); give(50, 0);
@@ -162,3 +187,4 @@ const CFG = { owner: { numbers: ['1'] }, coOwners: [], bot: {} };
 
     console.log('✅ test-fitur2: semua lolos');
 })().catch((e) => { console.error('❌', e); process.exit(1); });
+
