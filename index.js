@@ -53,6 +53,7 @@ const filters = require('./lib/filters');
 const kartu = require('./lib/kartu');
 const quest = require('./lib/quest');
 const bank = require('./lib/bank');
+const robbank = require('./lib/robbank');
 const pinjaman = require('./lib/pinjaman');
 const trade = require('./lib/trade');
 const gacha = require('./lib/gacha');
@@ -252,6 +253,7 @@ register('bank', bank.cmdBank);
 register('deposit', bank.cmdDeposit);
 register('tarik', bank.cmdTarik);
 register('rob', bank.cmdRob, { groupOnly: true });
+register('robbank', robbank.cmdRobBank, { groupOnly: true });
 register('jualke', trade.cmdJualKe, { groupOnly: true });
 register('tukar', trade.cmdTukar, { groupOnly: true });
 register('terima', trade.cmdTerima, { groupOnly: true });
@@ -411,7 +413,7 @@ const FEATURE_GATES = {
     pet: 'economy', adopt: 'economy', feed: 'economy', train: 'economy', petjual: 'economy',
     rank: 'economy', level: 'economy', toplevel: 'economy',
     rangkum: 'ai',
-    mines: 'economy', buka: 'economy', cashout: 'economy', quest: 'economy', misi: 'economy', bank: 'economy', deposit: 'economy', tarik: 'economy', rob: 'economy', gacha: 'economy', pinjam: 'economy', bayar: 'economy', jualke: 'economy', tukar: 'economy', terima: 'economy', tolak: 'economy', batal: 'economy', tawaran: 'economy', pinjaman: 'economy',
+    mines: 'economy', buka: 'economy', cashout: 'economy', quest: 'economy', misi: 'economy', bank: 'economy', deposit: 'economy', tarik: 'economy', rob: 'economy', robbank: 'economy', gacha: 'economy', pinjam: 'economy', bayar: 'economy', jualke: 'economy', tukar: 'economy', terima: 'economy', tolak: 'economy', batal: 'economy', tawaran: 'economy', pinjaman: 'economy',
     pvp: 'economy', harian: 'economy', mingguan: 'economy', jackpot: 'economy', cerdas: 'economy', tebakkata: 'economy',
     tiktok: 'video', ig: 'video', yt: 'video', ytmp3: 'video',
     afk: 'afk', back: 'afk', afklist: 'afk',

@@ -10,6 +10,7 @@ const economy = require('../lib/economy');
 const quest = require('../lib/quest');
 const bank = require('../lib/bank');
 const gacha = require('../lib/gacha');
+const robbank = require('../lib/robbank');
 const kartu = require('../lib/kartu');
 const backup = require('../lib/backup');
 const items = require('../lib/items');
@@ -96,6 +97,33 @@ const seq = (...v) => { let i = 0; return () => v[i++ % v.length]; };
         const rtp = c.drops.reduce((s, d) => s + d.value * d.weight, 0) / w / c.price;
         assert.ok(rtp > 0.85 && rtp < 1, `${k} RTP ${rtp}`);
     }
+
+    // ---- key card & .robbank ----
+    const gold = items.CRATES.gold.drops;
+    const kc = gold.find((d) => d.id === 'gc_keycard'), hn = gold.find((d) => d.id === 'gc_hati_naga');
+    assert.ok(kc && hn && kc.weight === hn.weight, 'Key Card harus punya peluang sama dengan Hati Naga');
+    assert.strictEqual(gold.reduce((s, d) => s + d.weight, 0), 100);
+    assert.ok(items.getItemMeta('gc_keycard'));
+    const RB = (n, r, t) => robbank.cmdRobBank(sock, mk(n), [], {}, {}, r, t);
+    setBal(20, 3_000_000);
+    await RB(20, seq(0.0)); assert.match(last(), /Key Card/); assert.strictEqual(bal(20), 3_000_000);  // tanpa Key Card
+    stmts.addItem.run(jid(21), 'gc_keycard', 1); setBal(21, 2_499_999);
+    await RB(21, seq(0.0)); assert.match(last(), /2\.500\.000|2,5|2500000/); assert.strictEqual(stmts.getItem.get(jid(21), 'gc_keycard').quantity, 1); // uang kurang, Key Card tidak terpakai
+    // berhasil: rng < 0.15, hadiah 5 juta + 0 → 5 juta
+    stmts.addItem.run(jid(20), 'gc_keycard', 2);
+    await RB(20, seq(0.14, 0.0)); assert.match(last(), /ROB BANK BERHASIL/);
+    assert.strictEqual(bal(20), 3_000_000 + robbank.REWARD_MIN); assert.strictEqual(stmts.getItem.get(jid(20), 'gc_keycard').quantity, 1);
+    await RB(20, seq(0.0)); assert.match(last(), /Polisi masih berjaga/); // cooldown, Key Card tidak terpakai
+    assert.strictEqual(stmts.getItem.get(jid(20), 'gc_keycard').quantity, 1);
+    // gagal: rng >= 0.15 → denda 1 juta, Key Card hangus
+    advance(robbank.COOLDOWN_MS + 1000);
+    await RB(20, seq(0.15)); assert.match(last(), /ROB BANK GAGAL/);
+    assert.strictEqual(bal(20), 3_000_000 + robbank.REWARD_MIN - robbank.FINE); assert.strictEqual(stmts.getItem.get(jid(20), 'gc_keycard').quantity, 0);
+    assert.strictEqual(robbank.SUCCESS_CHANCE, 0.15);
+    // peluang nyata ≈ 15%
+    let win = 0; const N = 20000;
+    for (let i = 0; i < N; i++) { stmts.addItem.run(jid(22), 'gc_keycard', 1); setBal(22, 3_000_000); advance(robbank.COOLDOWN_MS + 1); await RB(22, Math.random); if (/BERHASIL/.test(last())) win++; }
+    assert.ok(Math.abs(win / N - 0.15) < 0.02, `peluang ${win / N}`);
 
     // ---- mines ----
     assert.ok(Math.abs(kartu.minesMultiplier(1, 3) - 0.95 * 25 / 22) < 1e-9);
