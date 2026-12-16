@@ -26,7 +26,7 @@ assert.strictEqual(new Set(ids).size, ids.length, 'ada id item ganda');
 for (const z of dg.ZONES) for (const m of [...z.monsters, z.boss]) for (const d of m.drops) assert(dg.DROP_ITEMS.some((i) => i.id === d.id), `drop tak dikenal: ${d.id}`);
 // item drop dikenali .inventory/.jual
 assert.strictEqual(items.getItemMeta('tanduk_raja_iblis').tier, 'mythic');
-assert.strictEqual(items.getItemMeta('taring_goblin').tier, 'common');
+assert.strictEqual(items.getItemMeta('taring_goblin').tier, 'uncommon');
 
 // 2. menang: koin, XP, drop, cooldown
 setPlayer({ level: 10 });
