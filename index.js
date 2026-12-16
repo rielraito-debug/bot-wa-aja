@@ -46,6 +46,7 @@ const remind = require('./lib/remind');
 const filters = require('./lib/filters');
 const kartu = require('./lib/kartu');
 const rugi = require('./lib/rugi');
+const resetUang = require('./lib/resetUang');
 
 // ==========================================
 // CONFIG LOADER
@@ -292,6 +293,7 @@ register('lockstatus', groupLock.cmdLockStatus);
 register('setlockaction', groupLock.cmdSetLockAction, { ownerOnly: true });
 
 // Owner
+register('resetuang', resetUang.cmdResetUang, { ownerOnly: true, groupOnly: true });
 register('restart', async (sock, msg) => {
     await sock.sendMessage(msg.key.remoteJid, { text: '🔄 Restarting bot...' });
     setTimeout(() => process.exit(0), 1000);

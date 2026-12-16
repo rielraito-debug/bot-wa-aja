@@ -44,9 +44,14 @@ const WIN = [0.1], LOSE = [0.9];
     assert.deepStrictEqual(taruhan.parseBet('all', jidOf(1)), { bet: 1234, allIn: true });
     for (const w of ['ALL', 'allin', 'all-in', 'semua']) assert.strictEqual(taruhan.parseBet(w, jidOf(1)).bet, 1234, w);
     assert.strictEqual(taruhan.parseBet('1.000', jidOf(1)).bet, 1000);
-    assert.strictEqual(taruhan.parseBet('9999999', jidOf(1)).bet, 9_999_999, 'batas 5000 lama harus hilang');
+    assert.strictEqual(taruhan.parseBet('101000', jidOf(1)).bet, 101_000, 'batas 5000 lama harus hilang');
+    assert(taruhan.parseBet('101235', jidOf(1)).error.includes('kebesaran'), 'hutang melebihi batas harus ditolak');
+    assert.strictEqual(rugi.MAX_HUTANG, 100_000);
     for (const bad of ['9', '0', '-50', '10.5', 'abc', '', undefined]) assert.strictEqual(taruhan.parseBet(bad, jidOf(1)).bet, undefined, `harus ditolak: ${bad}`);
-    assert(taruhan.parseBet('1000000000001', jidOf(1)).error.includes('terlalu besar'));
+    assert(taruhan.parseBet('1000000000001', jidOf(1)).error.includes('kebesaran'));
+    setBal(4, 2_000_000_000_000);
+    assert(taruhan.parseBet('1000000000001', jidOf(4)).error.includes('terlalu besar'), 'pagar teknis');
+    assert.strictEqual(taruhan.parseBet('all', jidOf(4)).bet, 1_000_000_000_000);
     setBal(2, 5);
     assert(taruhan.parseBet('all', jidOf(2)).error.includes('All in butuh saldo minimal'));
     setBal(3, -500);
@@ -83,7 +88,7 @@ const WIN = [0.1], LOSE = [0.9];
     await taruhan.koin(sock, mk(11), ['abc', 'angka']); // format salah
     assert(last().includes('Format'), last());
     assert.strictEqual(taruhan.judiWait(jidOf(11)), 0, 'format salah tidak boleh memakai jeda');
-    assert(last().includes('tanpa batas maksimal') && last().includes('all'));
+    assert(last().includes('hutang maksimal') && last().includes('all'));
 
     // 6. all in: kalah -> saldo 0; menang -> saldo 1.9x
     skip(); setBal(20, 1000);
@@ -102,11 +107,23 @@ const WIN = [0.1], LOSE = [0.9];
     await taruhan.koin(sock, mk(30), ['1000', 'angka']);
     assert.strictEqual(bal(30), -900);
     assert(last().includes('HUTANG 900'), last());
-    // saldo yang minus tetap bisa lanjut berjudi; menang menutup hutang
+    // saat saldo minus, judi dikunci (taruhan angka maupun all in) dan saldo tidak berubah
+    skip();
+    await taruhan.koin(sock, mk(30), ['100', 'angka']);
+    assert(last().includes('dikunci'), last());
+    await kartu.cmdBlackjack(sock, mk(30), ['100']);
+    assert(last().includes('dikunci'), last());
+    assert.strictEqual(bal(30), -900);
+    // setelah hutang lunas (saldo 50) bisa berjudi lagi; menang
+    setBal(30, 50);
     skip();
     queue = [...WIN];
     await taruhan.koin(sock, mk(30), ['1000', 'angka']);
-    assert.strictEqual(bal(30), -900 - 1000 + 1900);
+    assert.strictEqual(bal(30), 50 - 1000 + 1900);
+    // batas hutang: dari saldo 950 taruhan maks 950 + 100000
+    skip();
+    await taruhan.koin(sock, mk(30), ['101000', 'angka']);
+    assert(last().includes('kebesaran') && last().includes('100.950'), last());
     // .balance menampilkan hutang
     setBal(31, -2500);
     await economy.cmdBalance(sock, mk(31));
@@ -198,6 +215,51 @@ const WIN = [0.1], LOSE = [0.9];
     // 13. total statistik konsisten: untung - rugi = perubahan saldo karena judi (pemain 30)
     s = stats(30);
     assert.strictEqual(s.total_won - s.total_lost, -100);
+
+    // 14. reset uang grup
+    const resetUang = require('../lib/resetUang');
+    const G = '120363@g.us';
+    const meta = { participants: [
+        { id: '7001@lid', phoneNumber: '62811@s.whatsapp.net' }, // satu orang, tersimpan sebagai LID
+        { id: '62822@s.whatsapp.net' },
+    ] };
+    sock.groupMetadata = async () => meta;
+    const owner = { key: { remoteJid: G, participant: '1@s.whatsapp.net' } };
+    setBal(7001, 800); setBal(62822, -300); setBal(62999, 555); // 62999 bukan anggota grup
+    db.prepare("INSERT OR REPLACE INTO cooldowns VALUES ('7001@s.whatsapp.net','work',?)").run(Date.now() + 99999);
+    taruhan.parseBet; // sentuh modul
+    rugi.catat(jidOf(7001), 100, 0); rugi.catat(jidOf(62999), 100, 0);
+    // lelang aktif: penjual 7001, penawar 62999 (luar grup) menahan 500
+    stmts.addItem.run(jidOf(7001), 'batu', 1); stmts.removeItem.run(1, jidOf(7001), 'batu');
+    const info = stmts.createAuction.run(G, jidOf(7001), 'batu', 1, 100, 100, Date.now() + 99999, Date.now());
+    stmts.placeBid.run(500, jidOf(62999), Date.now() + 99999, info.lastInsertRowid);
+    // permainan blackjack yang sedang jalan milik 7001
+    skip(); queue = [...card(10), ...card(7), ...card(10), ...card(9)];
+    await kartu.cmdBlackjack(sock, { key: { remoteJid: G, participant: jidOf(7001) } }, ['100']);
+
+    await resetUang.cmdResetUang(sock, owner, ['ya']);
+    assert(last().includes('Belum ada permintaan'), last());
+    assert.strictEqual(bal(7001), 700, 'tanpa konfirmasi tidak ada yang berubah');
+    await resetUang.cmdResetUang(sock, owner, []);
+    assert(last().includes('RESET UANG GRUP') && last().includes('resetuang ya'), last());
+    advance(61_000);
+    await resetUang.cmdResetUang(sock, owner, ['ya']);
+    assert(last().includes('Belum ada permintaan'), 'konfirmasi kedaluwarsa setelah 60 detik');
+    await resetUang.cmdResetUang(sock, owner, []);
+    await resetUang.cmdResetUang(sock, owner, ['ya']);
+    assert(last().includes('UANG GRUP DIRESET'), last());
+    assert.strictEqual(stmts.getEconomy.get(jidOf(7001)), undefined, 'anggota (via LID) direset');
+    assert.strictEqual(stmts.getEconomy.get(jidOf(62822)), undefined);
+    assert.strictEqual(stmts.getEconomy.get(jidOf(62811)), undefined);
+    assert.strictEqual(bal(62999), 555 + 500, 'non-anggota tidak direset; penawar lelang dapat uang tahanannya kembali');
+    assert.strictEqual(stats(7001), undefined); assert(stats(62999));
+    assert.strictEqual(stmts.getCooldown.get(jidOf(7001), 'work'), undefined);
+    assert.strictEqual(stmts.getAuction.get(info.lastInsertRowid).status, 'cancelled');
+    assert.strictEqual(stmts.getItem.get(jidOf(7001), 'batu').quantity, 1, 'item lelang kembali ke penjual');
+    await kartu.cmdHit(sock, { key: { remoteJid: G, participant: jidOf(7001) } });
+    assert(last().includes('Tidak ada permainan'), 'blackjack yang berjalan dibatalkan');
+    // setelah reset mulai dari 0 dan bisa dipakai lagi
+    assert.strictEqual(economy.getBalance(jidOf(7001)), 0);
 
     console.log('✅ Semua tes judi lolos');
 })().catch((e) => { console.error(e); process.exit(1); }).finally(() => { Math.random = realRandom; });
