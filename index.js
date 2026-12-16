@@ -331,6 +331,9 @@ register('resetinventory', economy.cmdResetInv, { ownerOnly: true, groupOnly: tr
 register('addcoowner', roleCommands.cmdAddCoowner, { ownerOnly: true });
 register('removecoowner', roleCommands.cmdRemoveCoowner, { ownerOnly: true });
 register('listcoowner', roleCommands.cmdListCoowner, { ownerOnly: true });
+register('addsupervisor', roleCommands.cmdAddSupervisor, { ownerOnly: true });
+register('removesupervisor', roleCommands.cmdRemoveSupervisor, { ownerOnly: true });
+register('listsupervisor', roleCommands.cmdListSupervisor, { ownerOnly: true });
 register('role', roleCommands.cmdRole);
 
 // Lock Commands
@@ -441,7 +444,7 @@ async function handleMessage(sock, msg) {
     const userRole = roles.getRole(senderNorm, BOT_CONFIG);
     // Mode "Self" (dashboard): hanya Owner & Co-Owner yang boleh memakai bot
     if (BOT_CONFIG.bot?.mode === 'self' && userRole === roles.ROLES.PUBLIC) return;
-    if (command.ownerOnly && userRole !== roles.ROLES.PRIMARY) return;
+    if (command.ownerOnly && !roles.canUseOwnerCommand(userRole, command.permission)) return;
     if (!command.ownerOnly && !roles.hasPermission(userRole, command.permission)) return;
     if (command.groupOnly && !from.endsWith('@g.us')) return;
 

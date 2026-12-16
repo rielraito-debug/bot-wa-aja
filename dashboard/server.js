@@ -341,6 +341,7 @@ app.get('/api/stats', (req, res) => {
         totalCoins: c('SELECT SUM(balance) AS c FROM economy'),
         economyUsers: c('SELECT COUNT(*) AS c FROM economy'),
         coowners: roles.listCoowners().length,
+        supervisors: roles.listSupervisors().length,
     });
 });
 
@@ -409,9 +410,10 @@ app.get('/api/health/memory', (req, res) => {
 // API: COMMANDS, LOGS, ABOUT
 // ==========================================
 function accessOf(cmd) {
-    if (cmd.ownerOnly) return 'owner';
-    const perm = `cmd:${cmd.name}`;
+    const perm = cmd.permission || `cmd:${cmd.name}`;
+    if (cmd.ownerOnly) return roles.COOWNER_OWNER_CMDS.includes(perm) ? 'coowner' : 'owner';
     if (roles.PERMISSIONS[roles.ROLES.PUBLIC].includes(perm)) return 'public';
+    if (roles.PERMISSIONS[roles.ROLES.SUPERVISOR].includes(perm)) return 'supervisor';
     if (roles.PERMISSIONS[roles.ROLES.COOWNER].includes(perm)) return 'coowner';
     return 'owner';
 }
@@ -486,19 +488,22 @@ app.get('/api/roles', (req, res) => {
     res.json({
         primary: { number: cfg.owner.number },
         coowners: roles.listCoowners().map((r) => ({ number: num(r.user_jid), grantedAt: r.granted_at })),
+        supervisors: roles.listSupervisors().map((r) => ({ number: num(r.user_jid), grantedAt: r.granted_at })),
     });
 });
 app.post('/api/roles/promote', (req, res) => {
     const number = String(req.body?.number || '').replace(/\D/g, '');
     if (!NUMBER_RE.test(number)) return res.status(400).json({ error: 'Nomor tidak valid (format 628xxx, 8-15 digit).' });
     if (number === String(readConfig().owner.number).replace(/\D/g, '')) return res.status(400).json({ error: 'Nomor ini sudah menjadi Owner utama.' });
-    try { roles.setCoowner(`${number}@s.whatsapp.net`, null); res.json({ status: 'ok' }); }
+    const role = req.body?.role === 'supervisor' ? 'supervisor' : 'coowner';
+    try { (role === 'supervisor' ? roles.setSupervisor : roles.setCoowner)(`${number}@s.whatsapp.net`, null); res.json({ status: 'ok' }); }
     catch (e) { res.status(500).json({ error: e.message }); }
 });
 app.post('/api/roles/demote', (req, res) => {
     const number = String(req.body?.number || '').replace(/\D/g, '');
     if (!NUMBER_RE.test(number)) return res.status(400).json({ error: 'Nomor tidak valid.' });
-    try { res.json({ status: 'ok', removed: roles.removeCoowner(`${number}@s.whatsapp.net`) }); }
+    const remove = req.body?.role === 'supervisor' ? roles.removeSupervisor : roles.removeCoowner;
+    try { res.json({ status: 'ok', removed: remove(`${number}@s.whatsapp.net`) }); }
     catch (e) { res.status(500).json({ error: e.message }); }
 });
 
