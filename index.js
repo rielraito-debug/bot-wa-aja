@@ -292,6 +292,7 @@ register('autoreply', filters.cmdAutoReply, { groupOnly: true });
 register('mancing', minigame.cmdMancing);
 register('nanem', minigame.cmdNanem);
 register('tambang', minigame.cmdTambang);
+register('hasil', minigame.cmdHasil);
 register('inventory', minigame.cmdInventory);
 register('inv', minigame.cmdInventory);
 register('jual', minigame.cmdSell);
@@ -406,7 +407,7 @@ const FEATURE_GATES = {
     video: 'video',
     spotify: 'spotify',
     daily: 'economy', work: 'economy', transfer: 'economy', saldo: 'economy', balance: 'economy', lb: 'economy', leaderboard: 'economy',
-    tebakanime: 'economy', tebakgambar: 'economy', slot: 'economy', koin: 'economy', dadu: 'economy', suit: 'economy', mancing: 'economy', nanem: 'economy', tambang: 'economy', inventory: 'economy', inv: 'economy', jual: 'economy', dungeon: 'economy', berburu: 'economy',
+    tebakanime: 'economy', tebakgambar: 'economy', slot: 'economy', koin: 'economy', dadu: 'economy', suit: 'economy', mancing: 'economy', nanem: 'economy', tambang: 'economy', hasil: 'economy', inventory: 'economy', inv: 'economy', jual: 'economy', dungeon: 'economy', berburu: 'economy',
     shop: 'economy', toko: 'economy', beli: 'economy',
     lelang: 'economy', bid: 'economy', lelangaktif: 'economy', batallelang: 'economy',
     blackjack: 'economy', hit: 'economy', stand: 'economy', tebakangka: 'economy', angka: 'economy', rugi: 'economy',
