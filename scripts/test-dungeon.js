@@ -120,10 +120,13 @@ assert.strictEqual(dg.xpFactor(60, dg.ZONES[0]), 0.1);
     // 11. latihan pemain: XP 50-100, cooldown 10 menit, dan level maksimum
     stmts.delCooldown.run(jid, 'latihan');
     setPlayer({ level: 1, xp: 0 });
-    let training = dg.trainingTx(jid, Date.now(), () => 0);
+    const trainingNow = Date.now();
+    let training = dg.trainingTx(jid, trainingNow, () => 0);
     assert.strictEqual(training.status, 'done');
     assert.strictEqual(training.gain, 50);
-    assert.strictEqual(dg.trainingTx(jid, Date.now(), () => 1).status, 'cooldown');
+    assert.strictEqual(stmts.getCooldown.get(jid, 'latihan').expires_at, trainingNow + 30 * 60 * 1000);
+    assert.strictEqual(dg.trainingTx(jid, trainingNow + 29 * 60 * 1000, () => 1).status, 'cooldown');
+    assert.strictEqual(dg.trainingTx(jid, trainingNow + 30 * 60 * 1000, () => 1).status, 'done');
     stmts.delCooldown.run(jid, 'latihan');
     setPlayer({ level: dg.MAX_LEVEL, xp: 0 });
     assert.strictEqual(dg.trainingTx(jid, Date.now(), () => 0).status, 'max');
