@@ -1,4 +1,4 @@
-// Tes aturan judi (taruhan maks 1 juta, all in, kunci judi saat minus, jeda 30 detik, rapor rugi) pada database sementara.
+// Tes aturan judi (taruhan maks 1 juta, all in, kunci judi saat minus, jeda 50 detik, rapor rugi) pada database sementara.
 // Jalankan: npm run test:judi
 const fs = require('fs');
 const os = require('os');
@@ -37,7 +37,7 @@ const WIN = [0.1], LOSE = [0.9];
 
 (async () => {
     // 1. jeda judi 30 detik
-    assert.strictEqual(taruhan.JUDI_COOLDOWN_MS, 30_000);
+    assert.strictEqual(taruhan.JUDI_COOLDOWN_MS, 50_000);
 
     // 2. parseBet: all in, batas atas 1 juta, batas bawah, input tidak valid
     setBal(1, 1234);
@@ -68,20 +68,20 @@ const WIN = [0.1], LOSE = [0.9];
     assert(last().includes('Menang'), last());
     assert.strictEqual(bal(10), 100_000 - 50_000 + 95_000);
 
-    // 5. jeda 30 detik antar taruhan semua game; format salah tidak memakai jeda
+    // 5. jeda 50 detik antar taruhan semua game; format salah tidak memakai jeda
     await taruhan.koin(sock, mk(10), ['100', 'angka']);
     assert(/Tunggu \*(\d+) detik\*/.test(last()), last());
-    assert(Number(last().match(/\*(\d+) detik\*/)[1]) >= 29, 'jeda harus ~30 detik');
+    assert(Number(last().match(/\*(\d+) detik\*/)[1]) >= 49, 'jeda harus ~50 detik');
     const before = bal(10);
     await taruhan.slot(sock, mk(10), ['100']);
     await kartu.cmdBlackjack(sock, mk(10), ['100']);
     await kartu.cmdTebakAngka(sock, mk(10), ['100']);
     assert(out.slice(-3).every((t) => t.includes('Tunggu')), 'semua game berbagi jeda yang sama');
     assert.strictEqual(bal(10), before, 'saldo tidak boleh berubah saat kena jeda');
-    advance(15_000);
-    assert(taruhan.judiWait(jidOf(10)) > 0, 'setelah 15 detik masih harus menunggu');
-    advance(15_001);
-    assert.strictEqual(taruhan.judiWait(jidOf(10)), 0, 'setelah 30 detik boleh lagi');
+    advance(25_000);
+    assert(taruhan.judiWait(jidOf(10)) > 0, 'setelah 25 detik masih harus menunggu');
+    advance(25_001);
+    assert.strictEqual(taruhan.judiWait(jidOf(10)), 0, 'setelah 50 detik boleh lagi');
     skip();
     await taruhan.koin(sock, mk(11), ['abc', 'angka']); // format salah
     assert(last().includes('Format'), last());
