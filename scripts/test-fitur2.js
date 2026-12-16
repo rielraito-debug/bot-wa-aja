@@ -146,13 +146,35 @@ const CFG = { owner: { numbers: ['1'] }, coOwners: [], bot: {} };
         await kuis.cmdNyerah(sock, grpMsg(70));
     }
     await kuis.cmdCerdas(sock, grpMsg(70), ['sejarah', 'mars']);
-    assert.ok(/Kategori tidak dikenal/.test(last()));
+    assert.ok(/AI belum dikonfigurasi/.test(last()), 'topik di luar kategori → AI');
     await kuis.cmdCerdas(sock, grpMsg(70), ['list']);
     assert.ok(/Sejarah Rusia/.test(last()) && /Sejarah Dunia/.test(last()));
     await kuis.cmdAddSoal(sock, grpMsg(1), [], { text: '.addsoal cerdas:rusia Siapa tsar pertama? | Ivan IV', prefix: '.' });
     assert.strictEqual(catOf('Siapa tsar pertama?'), 'rusia');
     await kuis.cmdAddSoal(sock, grpMsg(1), [], { text: '.addsoal cerdas:mars x | y', prefix: '.' });
     assert.ok(/Kategori tidak dikenal/.test(last()));
+    // topik bebas lewat AI (AI dipalsukan)
+    const aiCfg = { ai: { apiKey: 'x' }, features: {} };
+    let seenPrompt = '';
+    const fakeAi = async (p) => { seenPrompt = p; return '```json\n{"q":"Siapa presiden pertama Zimbabwe (sebagai presiden seremonial, 1980)?","a":"Canaan Banana/Banana"}\n```'; };
+    await kuis.cmdCerdas(sock, grpMsg(80), ['zimbabwe'], {}, aiCfg, () => 0.1, fakeAi);
+    assert.ok(/zimbabwe/i.test(seenPrompt) && /Zimbabwe/.test(last()) && /dibuat AI/.test(last()), last());
+    assert.ok(kuis.hasGame(G));
+    assert.strictEqual(await kuis.checkAnswer(sock, grpMsg(80), 'banana'), true);
+    assert.strictEqual(bal(80), 100, 'hadiah soal AI 100');
+    await kuis.cmdCerdas(sock, grpMsg(80), ['ai', 'zimbabwe'], {}, aiCfg, () => 0.1, fakeAi);
+    assert.ok(/Jangan ulang soal ini/.test(seenPrompt), 'soal sebelumnya dikirim agar tidak berulang');
+    await kuis.cmdNyerah(sock, grpMsg(80));
+    await kuis.cmdCerdas(sock, grpMsg(80), ['zimbabwe'], {}, aiCfg, () => 0.1, async () => 'bukan json');
+    assert.ok(/Gagal membuat soal/.test(last()) && !kuis.hasGame(G));
+    await kuis.cmdCerdas(sock, grpMsg(80), ['zimbabwe'], {}, aiCfg, () => 0.1, async () => '{"q":"Ibu kota Zimbabwe adalah Harare, benar?","a":"Harare"}');
+    assert.ok(/Gagal membuat soal/.test(last()), 'jawaban bocor di pertanyaan ditolak');
+    await kuis.cmdCerdas(sock, grpMsg(80), ['zimbabwe'], {}, aiCfg, () => 0.1, async () => '{"error":"topik tidak pantas"}');
+    assert.ok(/topik tidak pantas/.test(last()));
+    await kuis.cmdCerdas(sock, grpMsg(80), ['zimbabwe'], {}, { features: {} });
+    assert.ok(/AI belum dikonfigurasi/.test(last()));
+    await kuis.cmdCerdas(sock, grpMsg(80), ['zimbabwe'], {}, { ai: { apiKey: 'x' }, features: { ai: false } });
+    assert.ok(/dinonaktifkan/.test(last()));
     // paksa soal tertentu: kosongkan lalu sisakan hanya soal baru
     db.prepare("DELETE FROM kuis_soal WHERE kind='cerdas' AND q!='Ibu kota Peru?'").run();
     const g = grpMsg(50); give(50, 0);
