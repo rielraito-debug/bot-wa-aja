@@ -606,7 +606,15 @@ async function startBot() {
             botConnected = true;
             botNumber = String(sock.user?.id || '').split('@')[0].split(':')[0];
             writeStatus();
-            
+
+            // Beri tahu owner setiap kali koneksi WhatsApp berhasil aktif (termasuk setelah restart).
+            const ownerNumber = String(BOT_CONFIG.owner?.number || process.env.OWNER_NUMBER || '').replace(/\\D/g, '');
+            if (ownerNumber) {
+                sock.sendMessage(`${ownerNumber}@s.whatsapp.net`, {
+                    text: `✅ *BOT SUDAH ONLINE*\\n\\nBot berhasil terhubung kembali setelah restart.\\n🤖 Nama: *${BOT_CONFIG.bot?.name || 'Bot WA'}*\\n📱 Nomor bot: *${botNumber || '-'}*\\n⏰ Waktu: *${new Date().toLocaleString('id-ID', { timeZone: 'Asia/Makassar' })} WITA*`
+                }).catch((e) => logger.error({ err: e.message }, 'Gagal mengirim notifikasi bot online'));
+            }
+
             autoMaintenance.setNotifier(async (text) => {
                 if (BOT_CONFIG.owner?.number && currentSock) await currentSock.sendMessage(`${BOT_CONFIG.owner.number}@s.whatsapp.net`, { text });
             });
