@@ -27,7 +27,7 @@ const grpMsg = (n, extra = {}) => ({ key: { remoteJid: G, participant: jid(n) },
 const mention = (n, from, tgt) => ({ key: { remoteJid: from, participant: jid(n) }, message: { extendedTextMessage: { text: '', contextInfo: { mentionedJid: [jid(tgt)] } } } });
 const CFG = { owner: { numbers: ['1'] }, coOwners: [], bot: {} };
 
-(async () => {
+const mainDone = (async () => {
     // 1. ban / unban
     const cfgStub = {}; // role PUBLIC untuk siapa pun kecuali owner (dites lewat getRole nyata)
     await akses.cmdBan(sock, mention(1, G, 5), ['@5', 'spam'], { sender: jid(1) }, CFG);
@@ -166,7 +166,9 @@ const CFG = { owner: { numbers: ['1'] }, coOwners: [], bot: {} };
     assert.ok(/Jangan ulang soal ini/.test(seenPrompt), 'soal sebelumnya dikirim agar tidak berulang');
     await kuis.cmdNyerah(sock, grpMsg(80));
     await kuis.cmdCerdas(sock, grpMsg(80), ['zimbabwe'], {}, aiCfg, () => 0.1, async () => 'bukan json');
-    assert.ok(/Gagal membuat soal/.test(last()) && !kuis.hasGame(G));
+    assert.ok(/Gagal membuat soal/.test(last()) && /format tak terduga/.test(last()) && !kuis.hasGame(G));
+    await kuis.cmdCerdas(sock, grpMsg(80), ['zimbabwe'], {}, aiCfg, () => 0.1, async () => { throw new Error('[404 Not Found] models/gemini-x is not found'); });
+    assert.ok(/model AI tidak ditemukan/.test(last()), last());
     await kuis.cmdCerdas(sock, grpMsg(80), ['zimbabwe'], {}, aiCfg, () => 0.1, async () => '{"q":"Ibu kota Zimbabwe adalah Harare, benar?","a":"Harare"}');
     assert.ok(/Gagal membuat soal/.test(last()), 'jawaban bocor di pertanyaan ditolak');
     await kuis.cmdCerdas(sock, grpMsg(80), ['zimbabwe'], {}, aiCfg, () => 0.1, async () => '{"error":"topik tidak pantas"}');
@@ -210,3 +212,53 @@ const CFG = { owner: { numbers: ['1'] }, coOwners: [], bot: {} };
     console.log('✅ test-fitur2: semua lolos');
 })().catch((e) => { console.error('❌', e); process.exit(1); });
 
+
+// ---- pinjaman bank ----
+(async () => {
+    await mainDone; // jangan jalan bersamaan: tes lain memalsukan Date.now
+    const pj = require('../lib/pinjaman');
+    const out3 = [];
+    const s3 = { sendMessage: async (to, c) => { out3.push(c.text); }, user: { id: '9@s.whatsapp.net' } };
+    const L = () => out3[out3.length - 1];
+    const m = (n) => ({ key: { remoteJid: '777@g.us', participant: jid(n) }, message: {} });
+    const real = Date.now.bind(Date);
+    let now = Date.UTC(2026, 5, 1, 0, 0, 0);
+    Date.now = () => now;
+    give(90, 0);
+    await pj.cmdPinjam(s3, m(90), ['2.000.000']); assert.ok(/Melebihi kuota/.test(L()), L());
+    await pj.cmdPinjam(s3, m(90), ['500']); assert.ok(/minimal/.test(L()));
+    await pj.cmdPinjam(s3, m(90), ['600000']); assert.ok(/cair/.test(L()), L());
+    assert.strictEqual(bal(90), 600000);
+    await pj.cmdPinjam(s3, m(90), ['100000']); assert.ok(/masih punya pinjaman aktif/.test(L()));
+    assert.strictEqual(pj.getLoan(jid(90)).debt, 630000, 'bunga 5% flat');
+    await pj.cmdBayar(s3, m(90), ['30000']); assert.strictEqual(pj.getLoan(jid(90)).debt, 600000);
+    give(90, 600000); await pj.cmdBayar(s3, m(90), ['semua']); assert.ok(/LUNAS/.test(L()), L());
+    assert.strictEqual(bal(90), 0);
+    // kuota 7 hari bergulir: 600k terpakai, sisa 400k
+    give(90, 0);
+    await pj.cmdPinjam(s3, m(90), ['500000']); assert.ok(/Sisa kuota: \*400\.000/.test(L()) || /kuota/.test(L()), L());
+    await pj.cmdPinjam(s3, m(90), ['max']); assert.ok(/cair/.test(L()) && bal(90) === 400000, L());
+    await pj.cmdBayar(s3, m(90), ['all']); // lunas (400k*1.05=420k, dompet 400k → sisa 20k)
+    assert.strictEqual(pj.getLoan(jid(90)).debt, 20000);
+    give(90, 20000); await pj.cmdBayar(s3, m(90), ['all']); assert.ok(/LUNAS/.test(L()));
+    await pj.cmdPinjam(s3, m(90), ['1000']); assert.ok(/kuota pinjam 7 harimu habis/i.test(L()), L());
+    now += 7 * 86400_000 + 1000;
+    give(90, 0);
+    await pj.cmdPinjam(s3, m(90), ['max']); assert.ok(/cair/.test(L()), 'kuota pulih setelah 7 hari: ' + L());
+    assert.strictEqual(bal(90), 1_000_000);
+    // jatuh tempo → tenggang → menunggak
+    assert.strictEqual(require('../lib/pinjaman').gambleLock(jid(90)), null);
+    now += 4 * 86400_000; // lewat jatuh tempo (3h), masih tenggang (sampai hari ke-5)
+    assert.strictEqual(pj.gambleLock(jid(90)), null, 'masa tenggang: judi belum dikunci');
+    assert.strictEqual(pj.getLoan(jid(90)).debt, 1_050_000, 'tenggang: belum ada denda');
+    await pj.cmdPinjaman(s3, m(90)); assert.ok(/Lewat jatuh tempo/.test(L()));
+    now += 2 * 86400_000; // hari ke-6: tenggang habis 1 hari lalu → 1 hari denda 3%
+    assert.ok(pj.gambleLock(jid(90)), 'menunggak: judi dikunci');
+    assert.strictEqual(pj.getLoan(jid(90)).debt, 1_050_000 + Math.floor(1_050_000 * 0.03), 'denda 3% per hari');
+    const taruhan2 = require('../lib/taruhan');
+    assert.ok(/menunggak/.test(taruhan2.parseBet('1000', jid(90)).error), 'parseBet menolak');
+    now += 60 * 86400_000;
+    assert.strictEqual(pj.getLoan(jid(90)).penalty, 1_000_000, 'denda maksimal 100% pokok');
+    Date.now = real;
+    console.log('✅ test pinjaman lolos');
+})().catch((e) => { console.error('❌ pinjaman', e); process.exit(1); });
