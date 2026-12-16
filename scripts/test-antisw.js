@@ -13,10 +13,13 @@ const sock = {
     groupMetadata: async () => ({ participants: [{ id: U }, { id: ADM, admin: 'admin' }] }),
 };
 const mk = (who, message) => ({ key: { remoteJid: G, participant: who, id: 'X' + Math.random() }, message });
+const sw2 = { groupStatusMessageV2: { message: { imageMessage: {} } } };
+const sw3 = { videoMessage: { contextInfo: { isGroupStatus: true } } };
 const sw = { groupStatusMentionMessage: { message: { protocolMessage: { type: 25 } } } };
 (async () => {
     assert(helpers.isStatusMention(sw) && helpers.isStatusMention({ protocolMessage: { type: 25 } }) && helpers.isStatusMention({ statusMentionMessage: {} }));
-    assert(!helpers.isStatusMention({ conversation: 'halo' }) && !helpers.isStatusMention({ protocolMessage: { type: 0 } }));
+    assert(helpers.isStatusMention(sw2) && helpers.isStatusMention(sw3) && helpers.isStatusMention({ groupStatusMessage: {} }), 'status yang dibuat di grup');
+    assert(!helpers.isStatusMention({ videoMessage: { contextInfo: {} } }) && !helpers.isStatusMention({ conversation: 'halo' }) && !helpers.isStatusMention({ protocolMessage: { type: 0 } }));
     assert(helpers.isChatMessage({ protocolMessage: { type: 25 } }), 'tag status tidak boleh dianggap bukan chat');
     assert(!helpers.isChatMessage({ protocolMessage: { type: 0 } }));
 
@@ -28,7 +31,11 @@ const sw = { groupStatusMentionMessage: { message: { protocolMessage: { type: 25
     await filters.checkMessage(sock, mk(U, sw), cfg); await filters.checkMessage(sock, mk(U, sw), cfg);
     assert(removed.length === 1 && removed[0][1] === 'remove', 'peringatan ketiga = dikeluarkan');
     sent.length = 0;
+    sent.length = 0;
+    assert.strictEqual(await filters.checkMessage(sock, mk(U, sw2), cfg), true, 'status grup dihapus');
+    assert(sent.some((c) => c.delete));
     assert.strictEqual(await filters.checkMessage(sock, mk(ADM, sw), {}), false, 'admin dikecualikan');
+    assert.strictEqual(await filters.checkMessage(sock, mk(ADM, sw2), {}), false);
     assert.strictEqual(await filters.checkMessage(sock, mk(U, { conversation: 'halo' }), {}), false, 'chat biasa aman');
     assert.strictEqual(await filters.checkMessage(sock, mk(U, sw), { features: { moderation: false } }), false, 'ikut saklar moderasi');
     // bisa dimatikan per grup
