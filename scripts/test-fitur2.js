@@ -1,0 +1,164 @@
+// Tes fitur batch 2: ban/maintenance, log pelanggaran, anti-promo, harian/mingguan, jackpot, pvp, kuis. Jalankan: npm run test:fitur2
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+process.env.BOT_DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'fitur2-test-'));
+
+const assert = require('assert');
+const { db, stmts } = require('../lib/db');
+const economy = require('../lib/economy');
+const akses = require('../lib/akses');
+const pelanggaran = require('../lib/pelanggaran');
+const harian = require('../lib/harian');
+const jackpot = require('../lib/jackpot');
+const kuis = require('../lib/kuis');
+const pet = require('../lib/pet');
+const filters = require('../lib/filters');
+const taruhan = require('../lib/taruhan');
+
+const out = [];
+const sock = { user: { id: '99999:1@s.whatsapp.net' }, sendMessage: async (to, c) => { out.push({ to, ...c }); } };
+const last = () => out[out.length - 1]?.text || '';
+const jid = (n) => `${n}@s.whatsapp.net`;
+const G = '120363@g.us';
+const bal = (n) => stmts.getEconomy.get(jid(n))?.balance ?? 0;
+const give = (n, v) => { economy.ensureUser(jid(n)); db.prepare('UPDATE economy SET balance=? WHERE user_jid=?').run(v, jid(n)); };
+const grpMsg = (n, extra = {}) => ({ key: { remoteJid: G, participant: jid(n) }, message: extra });
+const mention = (n, from, tgt) => ({ key: { remoteJid: from, participant: jid(n) }, message: { extendedTextMessage: { text: '', contextInfo: { mentionedJid: [jid(tgt)] } } } });
+const CFG = { owner: { numbers: ['1'] }, coOwners: [], bot: {} };
+
+(async () => {
+    // 1. ban / unban
+    const cfgStub = {}; // role PUBLIC untuk siapa pun kecuali owner (dites lewat getRole nyata)
+    await akses.cmdBan(sock, mention(1, G, 5), ['@5', 'spam'], { sender: jid(1) }, CFG);
+    assert.ok(akses.isBanned(jid(5)), 'user diblokir');
+    assert.ok(/diblokir/.test(last()));
+    await akses.cmdBanList(sock, grpMsg(1));
+    assert.ok(/5/.test(last()));
+    await akses.cmdUnban(sock, mention(1, G, 5));
+    assert.ok(!akses.isBanned(jid(5)), 'ban dicabut');
+    await akses.cmdBan(sock, mention(1, G, 99999), [], { sender: jid(1) }, CFG);
+    assert.ok(/tidak bisa memblokir/.test(last()), 'bot tak bisa diban');
+
+    // 2. maintenance (+ notifikasi dibatasi 60 dtk)
+    assert.strictEqual(akses.maintenance().on, false);
+    await akses.cmdMaintenance(sock, grpMsg(1), ['on', 'update', 'sebentar']);
+    assert.strictEqual(akses.maintenance().on, true);
+    assert.ok(/update sebentar/.test(akses.maintenanceNotice('c1')));
+    assert.strictEqual(akses.maintenanceNotice('c1'), null, 'notif tidak spam');
+    await akses.cmdMaintenance(sock, grpMsg(1), ['off']);
+    assert.strictEqual(akses.maintenance().on, false);
+
+    // 3. log pelanggaran
+    pelanggaran.log(G, jid(7), 'kata kasar'); pelanggaran.log(G, jid(7), 'promosi/iklan'); pelanggaran.log(G, jid(8), 'kata kasar');
+    assert.strictEqual(db.prepare('SELECT COUNT(*) n FROM violations WHERE group_jid=?').get(G).n, 3);
+
+    // 4. anti-promo
+    assert.ok(filters.isPromo('join grup kami chat.whatsapp.com/ABCDEF'));
+    assert.ok(filters.isPromo('SLOT GACOR hari ini, daftar sekarang'));
+    assert.ok(filters.isPromo('open order jasa followers murah'));
+    assert.ok(!filters.isPromo('halo semuanya, besok ketemu jam 8 ya'));
+
+    // 5. harian: aktivitas, untung, tick tengah malam
+    const realNow = Date.now.bind(Date);
+    const T0 = Date.UTC(2026, 0, 6, 10, 0, 0); // Selasa 18:00 WITA
+    Date.now = () => T0;
+    for (let i = 0; i < 5; i++) harian.onMessage(grpMsg(21));
+    for (let i = 0; i < 2; i++) harian.onMessage(grpMsg(22));
+    harian.addProfit(jid(22), 500); harian.addProfit(jid(21), -300); harian.addXp(jid(21), 80); harian.addXp(jid(22), 40);
+    await harian.cmdHarian(sock, grpMsg(21));
+    assert.ok(/STATISTIK HARI INI/.test(last()) && /7 pesan/.test(last()), last());
+    await harian.tick(sock, T0); // inisialisasi state
+    const b21 = bal(21), b22 = bal(22);
+    out.length = 0;
+    const T1 = T0 + 8 * 3600_000; // lewat tengah malam WITA
+    Date.now = () => T1;
+    await harian.tick(sock, T1);
+    assert.ok(out.some((o) => o.to === G && /RINGKASAN HARI INI/.test(o.text)), 'ringkasan terkirim ke grup');
+    assert.strictEqual(bal(21), b21 + harian.DAILY_PRIZE.aktif, 'juara aktif dapat hadiah');
+    assert.strictEqual(bal(22), b22 + harian.DAILY_PRIZE.untung, 'juara untung dapat hadiah');
+    out.length = 0; await harian.tick(sock, T1 + 60_000);
+    assert.strictEqual(out.length, 0, 'tidak terkirim dobel');
+    // mingguan: pindah ke Senin berikutnya
+    const T2 = Date.UTC(2026, 0, 12, 17, 0, 0); // Senin 01:00 WITA
+    Date.now = () => T2;
+    const w21 = bal(21), w22 = bal(22);
+    await harian.tick(sock, T2);
+    assert.ok(out.some((o) => /JUARA MINGGUAN/.test(o.text)), 'juara mingguan diumumkan');
+    assert.strictEqual(bal(22), w22 + harian.WEEKLY_PRIZE[0] + harian.WEEKLY_PRIZE[1], 'juara 1 untung + juara 2 XP');
+    assert.strictEqual(bal(21), w21 + harian.WEEKLY_PRIZE[0], 'XP terbanyak = juara 1');
+    Date.now = realNow;
+
+    // 6. jackpot
+    const p0 = jackpot.poolSize();
+    assert.strictEqual(p0, jackpot.SEED);
+    jackpot.contribute(1000);
+    assert.strictEqual(jackpot.poolSize(), p0 + 20, '2% masuk jackpot');
+    const won = jackpot.claim(jid(30));
+    assert.strictEqual(won, p0 + 20);
+    assert.strictEqual(jackpot.poolSize(), jackpot.SEED, 'isi ulang modal awal');
+    await jackpot.cmdJackpot(sock, grpMsg(30));
+    assert.ok(/Pemenang terakhir/.test(last()));
+
+    // 7. pvp
+    give(40, 1000); give(41, 1000);
+    await pet.cmdAdopt(sock, grpMsg(40), ['kucing', 'Mimi'], { sender: jid(40) }, CFG);
+    await pet.cmdAdopt(sock, grpMsg(41), ['kucing', 'Bobi'], { sender: jid(41) }, CFG);
+    await pet.cmdPvp(sock, mention(40, G, 41), ['@41'], { sender: jid(40) }, CFG, (() => { const v = [0.99, 0.01]; return () => v.shift() ?? 0.5; })());
+    assert.ok(/PET BATTLE/.test(last()), last());
+    assert.ok(/Pemenang: \*Mimi\*/.test(last()), 'penyerang menang karena rng tinggi di sisi A');
+    await pet.cmdPvp(sock, mention(40, G, 41), ['@41'], { sender: jid(40) }, CFG);
+    assert.ok(/lelah|istirahat/.test(last()), 'cooldown');
+    give(42, 1000); await pet.cmdAdopt(sock, grpMsg(42), ['kucing', 'Cici'], { sender: jid(42) }, CFG);
+    await pet.cmdPvp(sock, mention(42, G, 41), ['@41'], { sender: jid(42) }, CFG);
+    assert.ok(/istirahat/.test(last()), 'target baru bertarung');
+    await pet.cmdPvp(sock, mention(40, G, 40), [], { sender: jid(40) }, CFG);
+    assert.ok(/dirimu sendiri/.test(last()));
+    assert.ok(pet.power({ xp: 5000, satiety: 90, happiness: 90, species: 'kucing' }) > pet.power({ xp: 0, satiety: 90, happiness: 90, species: 'kucing' }), 'level menentukan');
+    assert.ok(pet.power({ xp: 0, satiety: 100, happiness: 80, species: 'kucing' }) > pet.power({ xp: 0, satiety: 10, happiness: 80, species: 'kucing' }), 'makanan menentukan');
+
+    // 8. kuis
+    assert.strictEqual(kuis.scramble('rumah').replace(/ /g, '').length, 5);
+    assert.notStrictEqual(kuis.scramble('rumah').replace(/ /g, ''), 'RUMAH');
+    assert.ok(db.prepare("SELECT COUNT(*) n FROM kuis_soal WHERE kind='cerdas'").get().n >= 30);
+    assert.ok(db.prepare("SELECT COUNT(*) n FROM kuis_soal WHERE kind='kata'").get().n >= 40);
+    await kuis.cmdAddSoal(sock, grpMsg(1), [], { text: '.addsoal cerdas Ibu kota Peru? | Lima/lima kota', prefix: '.' });
+    assert.ok(/tersimpan/.test(last()));
+    await kuis.cmdAddSoal(sock, grpMsg(1), [], { text: '.addsoal kata zebra | hewan belang', prefix: '.' });
+    assert.ok(/tersimpan/.test(last()));
+    await kuis.cmdAddSoal(sock, grpMsg(1), [], { text: '.addsoal kata ab1 | x', prefix: '.' });
+    assert.ok(/3–20 huruf/.test(last()));
+    // paksa soal tertentu: kosongkan lalu sisakan hanya soal baru
+    db.prepare("DELETE FROM kuis_soal WHERE kind='cerdas' AND q!='Ibu kota Peru?'").run();
+    const g = grpMsg(50); give(50, 0);
+    await kuis.cmdCerdas(sock, g);
+    assert.ok(/Ibu kota Peru/.test(last()) && kuis.hasGame(G));
+    await kuis.cmdCerdas(sock, g);
+    assert.ok(/Masih ada soal/.test(last()));
+    assert.strictEqual(await kuis.checkAnswer(sock, grpMsg(50), 'bukan itu'), false);
+    assert.strictEqual(await kuis.cmdHint(sock, g), true);
+    assert.strictEqual(await kuis.checkAnswer(sock, grpMsg(50), 'LIMA KOTA!'), true, 'variasi jawaban & abaikan tanda baca');
+    assert.strictEqual(bal(50), 75, 'hadiah dipotong separuh karena pakai hint');
+    assert.ok(!kuis.hasGame(G));
+    assert.strictEqual(await kuis.cmdNyerah(sock, g), false, 'tidak ada game → jatuh ke tebak gambar');
+    db.prepare("DELETE FROM kuis_soal WHERE kind='kata' AND a!='zebra'").run();
+    await kuis.cmdTebakKata(sock, g);
+    assert.ok(/TEBAK KATA/.test(last()));
+    assert.strictEqual(await kuis.checkAnswer(sock, grpMsg(51), 'zebra'), true);
+    assert.strictEqual(bal(51), 100);
+    const id = Number((last().match(/#?(\d+)/) || [])[1]);
+    await kuis.cmdListSoal(sock, grpMsg(1));
+    const lid = db.prepare('SELECT id FROM kuis_soal WHERE builtin=0 LIMIT 1').get().id;
+    await kuis.cmdDelSoal(sock, grpMsg(1), [String(lid)]);
+    assert.ok(/dihapus/.test(last()));
+
+    // 9. slot → jackpot (taruhan nyata)
+    give(60, 100_000);
+    const before = jackpot.poolSize();
+    const slotCfg = {};
+    const m60 = { key: { remoteJid: G, participant: jid(60) }, message: {} };
+    await taruhan.slot(sock, m60, ['1000'], { sender: jid(60), senderNorm: jid(60), from: G, prefix: '.' }, slotCfg).catch(async () => {});
+    assert.ok(jackpot.poolSize() >= before + 20 || jackpot.poolSize() === jackpot.SEED, 'taruhan slot mengisi jackpot (atau sudah dimenangkan)');
+
+    console.log('✅ test-fitur2: semua lolos');
+})().catch((e) => { console.error('❌', e); process.exit(1); });

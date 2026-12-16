@@ -202,7 +202,7 @@ const upload = async (type, buf, mime, name) => {
     await t('katalog perintah: akses mengikuti roles.js', async () => {
         const c = (await call('GET', '/api/commands')).json;
         const by = Object.fromEntries(c.commands.map((x) => [x.name, x]));
-        assert.equal(c.commands.length, 115);
+        assert.equal(c.commands.length, 135);
         assert.equal(by.ping.access, 'public'); assert.equal(by.rugi.access, 'public'); assert.equal(by.kick.access, 'coowner'); assert.equal(by.restart.access, 'owner'); assert.equal(by.addcoowner.access, 'owner');
         assert.ok(c.commands.every((x) => c.categories.some((k) => k.id === x.category)));
     });

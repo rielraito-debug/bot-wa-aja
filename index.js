@@ -42,6 +42,12 @@ const level = require('./lib/level');
 const pet = require('./lib/pet');
 const downloader = require('./lib/downloader');
 const utilitas = require('./lib/utilitas');
+const ocr = require('./lib/ocr');
+const akses = require('./lib/akses');
+const pelanggaran = require('./lib/pelanggaran');
+const harian = require('./lib/harian');
+const jackpot = require('./lib/jackpot');
+const kuis = require('./lib/kuis');
 const remind = require('./lib/remind');
 const filters = require('./lib/filters');
 const kartu = require('./lib/kartu');
@@ -190,8 +196,29 @@ register('leaderboard', economy.cmdLeaderboard);
 // Minigame
 register('tebakanime', tebak.cmdTebakAnime);
 register('tebakgambar', tebak.cmdTebakGambar);
-register('hint', tebak.cmdHint);
-register('nyerah', tebak.cmdNyerah);
+// .hint/.nyerah: kuis (cerdas cermat / tebak kata) lebih dulu, kalau tidak ada baru tebak gambar
+register('hint', async (...a) => { if (!(await kuis.cmdHint(...a))) return tebak.cmdHint(...a); });
+register('nyerah', async (...a) => { if (!(await kuis.cmdNyerah(...a))) return tebak.cmdNyerah(...a); });
+register('cerdas', kuis.cmdCerdas, { groupOnly: true });
+register('tebakkata', kuis.cmdTebakKata, { groupOnly: true });
+register('addsoal', kuis.cmdAddSoal);
+register('listsoal', kuis.cmdListSoal);
+register('delsoal', kuis.cmdDelSoal);
+register('pvp', pet.cmdPvp, { groupOnly: true });
+register('harian', harian.cmdHarian, { groupOnly: true });
+register('mingguan', harian.cmdMingguan);
+register('jackpot', jackpot.cmdJackpot);
+register('ban', akses.cmdBan);
+register('unban', akses.cmdUnban);
+register('banlist', akses.cmdBanList);
+register('maintenance', akses.cmdMaintenance, { ownerOnly: true });
+register('logpelanggaran', pelanggaran.cmdLog, { groupOnly: true });
+register('antipromo', filters.cmdAntiPromo, { groupOnly: true });
+register('ytmp3', downloader.cmdYtmp3);
+register('tts', utilitas.cmdTts);
+register('ocr', ocr.cmdOcr);
+register('jadwalsholat', utilitas.cmdJadwalSholat);
+register('quotes', utilitas.cmdQuotes);
 register('addtebak', tebak.cmdAddTebak);
 register('listtebak', tebak.cmdListTebak);
 register('deltebak', tebak.cmdDelTebak);
@@ -337,7 +364,8 @@ const FEATURE_GATES = {
     pet: 'economy', adopt: 'economy', feed: 'economy', train: 'economy', petjual: 'economy',
     rank: 'economy', level: 'economy', toplevel: 'economy',
     mines: 'economy', buka: 'economy', cashout: 'economy', quest: 'economy', misi: 'economy', bank: 'economy', deposit: 'economy', tarik: 'economy', rob: 'economy', gacha: 'economy',
-    tiktok: 'video', ig: 'video', yt: 'video',
+    pvp: 'economy', harian: 'economy', mingguan: 'economy', jackpot: 'economy', cerdas: 'economy', tebakkata: 'economy',
+    tiktok: 'video', ig: 'video', yt: 'video', ytmp3: 'video',
     afk: 'afk', back: 'afk', afklist: 'afk',
 };
 const FEATURE_LABELS = { ai: 'AI Chat', sticker: 'Stiker & HD', video: 'Cari Video', spotify: 'Spotify', economy: 'Game & Fun', afk: 'AFK' };
@@ -362,6 +390,9 @@ async function handleMessage(sock, msg) {
     const text = helpers.extractText(msg);
     const prefix = BOT_CONFIG.bot?.prefix || '.';
 
+    // 0. Pengguna yang di-ban diabaikan total (owner & co-owner kebal)
+    if (akses.isBanned(senderNorm) && roles.getRole(senderNorm, BOT_CONFIG) === roles.ROLES.PUBLIC) return;
+
     // 1. Group Lock
     if (from.endsWith('@g.us') && !groupLock.isWhitelisted(from)) {
         if (!auth.isOwner(senderNorm, BOT_CONFIG)) return;
@@ -374,6 +405,7 @@ async function handleMessage(sock, msg) {
         stmts.bumpHourMessage.run(Math.floor(now / 3600000));
     } catch {}
     stats.trackMessage(msg);
+    if (from.endsWith('@g.us')) { try { harian.onMessage(msg); } catch {} }
 
     // 3. AFK
     await afk.checkWelcomeBack(sock, msg, BOT_CONFIG);
@@ -389,6 +421,7 @@ async function handleMessage(sock, msg) {
         // Jawaban tebak gambar diketik tanpa titik
         if (BOT_CONFIG.bot?.mode !== 'self' || roles.getRole(senderNorm, BOT_CONFIG) !== roles.ROLES.PUBLIC) {
             await tebak.checkAnswer(sock, msg, text);
+            await kuis.checkAnswer(sock, msg, text).catch((e) => logger.error({ err: e.message }, 'kuis'));
             if (BOT_CONFIG.features?.economy !== false) await level.onMessage(sock, msg, text).catch((e) => logger.error({ err: e.message }, 'level'));
             await filters.autoReply(sock, msg, text).catch((e) => logger.error({ err: e.message }, 'autoreply'));
         }
@@ -406,6 +439,13 @@ async function handleMessage(sock, msg) {
     if (command.ownerOnly && userRole !== roles.ROLES.PRIMARY) return;
     if (!command.ownerOnly && !roles.hasPermission(userRole, command.permission)) return;
     if (command.groupOnly && !from.endsWith('@g.us')) return;
+
+    // 6b. Mode maintenance: hanya owner & co-owner
+    if (userRole === roles.ROLES.PUBLIC && akses.maintenance().on) {
+        const note = akses.maintenanceNotice(from);
+        if (note) await sock.sendMessage(from, { text: note }).catch(() => {});
+        return;
+    }
 
     // 7. Rate Limit (jeda command diatur dari dashboard, dalam detik)
     const cooldownSec = Number(BOT_CONFIG.bot?.cooldown);
@@ -533,6 +573,7 @@ async function startBot() {
 
 autoMaintenance.start();
 remind.start(() => (botConnected ? currentSock : null));
+harian.start(() => (botConnected ? currentSock : null));
 backup.start(() => (botConnected ? currentSock : null), () => BOT_CONFIG);
 import('@kaze012/ichigo-baileys').then((baileys) => {
     ({ default: makeWASocket, useMultiFileAuthState, DisconnectReason, fetchLatestBaileysVersion, makeCacheableSignalKeyStore, downloadMediaMessage } = baileys);
