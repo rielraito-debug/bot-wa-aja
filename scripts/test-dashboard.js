@@ -10,6 +10,8 @@ const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'dash-test-'));
 const env = {
     BOT_DATA_DIR: path.join(TMP, 'data'), DASHBOARD_CONFIG_PATH: path.join(TMP, 'config.json'),
     DASHBOARD_UPLOAD_DIR: path.join(TMP, 'uploads'), BOT_STATUS_PATH: path.join(TMP, 'bot-status.json'), BOT_LOG_DIR: path.join(TMP, 'logs'),
+    // Isolasi tes dari .env lokal yang mungkin mengaktifkan Basic Auth.
+    DASHBOARD_PASSWORD: '', DASHBOARD_USER: 'admin',
 };
 Object.assign(process.env, env);
 fs.mkdirSync(env.BOT_LOG_DIR, { recursive: true });
