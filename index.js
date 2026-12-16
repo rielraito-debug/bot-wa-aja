@@ -608,11 +608,24 @@ async function startBot() {
             writeStatus();
 
             // Beri tahu owner setiap kali koneksi WhatsApp berhasil aktif (termasuk setelah restart).
-            const ownerNumber = String(BOT_CONFIG.owner?.number || process.env.OWNER_NUMBER || '').replace(/\\D/g, '');
+            const ownerRaw = BOT_CONFIG.owner?.number || process.env.OWNER_NUMBER || '';
+            const ownerNumber = String(ownerRaw).replace(/\D/g, '');
             if (ownerNumber) {
-                sock.sendMessage(`${ownerNumber}@s.whatsapp.net`, {
-                    text: `✅ *BOT SUDAH ONLINE*\\n\\nBot berhasil terhubung kembali setelah restart.\\n🤖 Nama: *${BOT_CONFIG.bot?.name || 'Bot WA'}*\\n📱 Nomor bot: *${botNumber || '-'}*\\n⏰ Waktu: *${new Date().toLocaleString('id-ID', { timeZone: 'Asia/Makassar' })} WITA*`
-                }).catch((e) => logger.error({ err: e.message }, 'Gagal mengirim notifikasi bot online'));
+                try {
+                    await sock.sendMessage(`${ownerNumber}@s.whatsapp.net`, {
+                        text: `✅ *BOT SUDAH ONLINE*
+
+Bot berhasil terhubung kembali setelah restart.
+🤖 Nama: *${BOT_CONFIG.bot?.name || 'Bot WA'}*
+📱 Nomor bot: *${botNumber || '-'}*
+⏰ Waktu: *${new Date().toLocaleString('id-ID', { timeZone: 'Asia/Makassar' })} WITA*`
+                    });
+                    logger.info({ ownerNumber }, 'Notifikasi bot online berhasil dikirim');
+                } catch (e) {
+                    logger.error({ err: e.message, ownerNumber }, 'Gagal mengirim notifikasi bot online');
+                }
+            } else {
+                logger.warn('Notifikasi bot online dilewati: OWNER_NUMBER / owner.number belum diatur');
             }
 
             autoMaintenance.setNotifier(async (text) => {
