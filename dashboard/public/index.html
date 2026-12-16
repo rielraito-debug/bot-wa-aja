@@ -310,7 +310,7 @@
                     <div class="toolbar">
                         <div class="search"><i class="fa-solid fa-magnifying-glass"></i><input type="search" id="cmdSearch" placeholder="Cari perintah, alias, atau deskripsi..." autocomplete="off"></div>
                         <div class="seg" id="cmdAccess">
-                            <button data-v="all" class="on">Semua</button><button data-v="public">Publik</button><button data-v="coowner">Co-Owner</button><button data-v="owner">Owner</button>
+                            <button data-v="all" class="on">Semua</button><button data-v="public">Publik</button><button data-v="supervisor">Supervisor</button><button data-v="coowner">Co-Owner</button><button data-v="owner">Owner</button>
                         </div>
                     </div>
                     <div class="chips-row" id="cmdCats"></div>
@@ -327,15 +327,16 @@
             <section class="page" id="page-users">
                 <div class="grid-eq">
                     <div class="panel">
-                        <div class="panel-head"><i class="fa-solid fa-user-shield"></i><h3>Owner &amp; Co-Owner</h3><span class="head-badge" id="coCount">0</span></div>
+                        <div class="panel-head"><i class="fa-solid fa-user-shield"></i><h3>Owner, Co-Owner &amp; Supervisor</h3><span class="head-badge" id="coCount">0</span></div>
                         <div class="panel-body">
                             <div class="person owner-row" id="ownerRow"></div>
                             <form class="add-row" id="coownerForm" autocomplete="off">
-                                <input type="text" id="coownerInput" inputmode="numeric" placeholder="Nomor Co-Owner (628xxxxxxxxxx)">
+                                <select id="coownerRole" aria-label="Role"><option value="coowner">Co-Owner</option><option value="supervisor">Supervisor</option></select>
+                                <input type="text" id="coownerInput" inputmode="numeric" placeholder="Nomor (628xxxxxxxxxx)">
                                 <button class="btn btn-primary btn-sm" type="submit"><i class="fa-solid fa-plus"></i> Tambah</button>
                             </form>
                             <div class="list" id="coownerList"></div>
-                            <p class="hint">Co-Owner dapat memakai perintah moderasi &amp; grup, tetapi tidak bisa restart bot atau mengubah owner.</p>
+                            <p class="hint">Co-Owner: sebagian perintah owner (kelola Supervisor, whitelist grup, maintenance), tidak bisa restart/backup/reset ekonomi. Supervisor: moderasi &amp; pengelolaan grup.</p>
                         </div>
                     </div>
                     <div class="panel">

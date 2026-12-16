@@ -366,7 +366,7 @@ function renderCmds() {
         (f.access === 'all' || c.access === f.access) && (f.cat === 'all' || c.category === f.cat)
         && (!q || [c.name, ...c.aliases, c.desc, c.usage].join(' ').toLowerCase().includes(q)));
     $('#cmdCount').textContent = `${rows.length} perintah`;
-    const accLabel = { public: 'Semua', coowner: 'Co-Owner', owner: 'Owner' };
+    const accLabel = { public: 'Semua', supervisor: 'Supervisor', coowner: 'Co-Owner', owner: 'Owner' };
     $('#cmdTable tbody').innerHTML = rows.length ? rows.map((c) => `<tr>
         <td><code class="cmd">${esc(p)}${esc(c.name)}</code>${c.aliases.map((a) => `<span class="alias">${esc(p)}${esc(a)}</span>`).join('')}</td>
         <td class="desc">${esc(c.desc)}<small>${esc(p)}${esc(c.usage)}</small></td>
@@ -382,16 +382,18 @@ async function loadUsers() {
         S.cmds = cmds;
         const ownerNo = roles.primary.number;
         $('#ownerRow').innerHTML = `<span class="pic gold"><i class="fa-solid fa-crown"></i></span><div class="meta"><strong>${ownerNo ? `+${esc(ownerNo)}` : 'Belum diatur'}</strong><small>Owner utama</small></div><span class="acc owner">Owner</span>`;
-        $('#coCount').textContent = roles.coowners.length;
-        $('#coownerList').innerHTML = roles.coowners.map((c) => `<div class="person"><span class="pic"><i class="fa-solid fa-user-shield"></i></span><div class="meta"><strong>+${esc(c.number)}</strong><small>Co-Owner · sejak ${esc(fmtTime(c.grantedAt))}</small></div><button class="x" data-del-co="${esc(c.number)}" title="Cabut akses" aria-label="Cabut akses"><i class="fa-solid fa-trash-can"></i></button></div>`).join('');
+        const people = [...roles.coowners.map((c) => ({ ...c, role: 'coowner' })), ...roles.supervisors.map((c) => ({ ...c, role: 'supervisor' }))];
+        $('#coCount').textContent = people.length;
+        $('#coownerList').innerHTML = people.map((c) => `<div class="person"><span class="pic"><i class="fa-solid fa-user-shield"></i></span><div class="meta"><strong>+${esc(c.number)}</strong><small>${c.role === 'coowner' ? 'Co-Owner' : 'Supervisor'} · sejak ${esc(fmtTime(c.grantedAt))}</small></div><button class="x" data-del-co="${esc(c.number)}" data-role="${c.role}" title="Cabut akses" aria-label="Cabut akses"><i class="fa-solid fa-trash-can"></i></button></div>`).join('');
         $('#grpCount').textContent = groups.total;
         $('#groupList').innerHTML = groups.groups.map((g) => `<div class="person"><span class="pic"><i class="fa-solid fa-people-group"></i></span><div class="meta"><strong>${esc(g.name || '(tanpa nama)')}</strong><small>${esc(g.jid)}</small></div><button class="x" data-del-grp="${esc(g.jid)}" title="Hapus dari whitelist" aria-label="Hapus dari whitelist"><i class="fa-solid fa-trash-can"></i></button></div>`).join('');
         $('#uLock').value = groups.lockAction;
         const cm = cmds.commands;
-        const n = { public: cm.filter((c) => c.access === 'public').length, co: cm.filter((c) => c.access !== 'owner').length, all: cm.length };
+        const n = { public: cm.filter((c) => c.access === 'public').length, sup: cm.filter((c) => c.access === 'public' || c.access === 'supervisor').length, co: cm.filter((c) => c.access !== 'owner').length, all: cm.length };
         $('#roleCards').innerHTML = [
             ['fa-crown', 'Owner Utama', 'Akses penuh: semua perintah, restart bot, whitelist grup, dan kelola Co-Owner.', n.all],
-            ['fa-user-shield', 'Co-Owner', 'Moderasi, manajemen grup, dan fitur umum. Tidak bisa restart atau ubah owner.', n.co],
+            ['fa-user-shield', 'Co-Owner', 'Semua hak Supervisor + sebagian perintah owner (kelola Supervisor, whitelist grup, maintenance). Tidak bisa restart, backup, reset ekonomi, atau ubah owner.', n.co],
+            ['fa-shield-halved', 'Supervisor', 'Moderasi, manajemen grup, dan fitur umum.', n.sup],
             ['fa-user', 'Publik', 'Fitur umum: AI, stiker, ekonomi, game, profil, dan statistik grup.', n.public],
         ].map(([ic, t, d, c]) => `<div class="role-card"><h5><i class="fa-solid ${ic}"></i>${t}</h5><p>${d}</p><div class="num">${c} <small>perintah</small></div></div>`).join('');
     } catch (e) { toast(e.message, 'error'); }
@@ -639,7 +641,7 @@ function wire() {
     $('#coownerForm').addEventListener('submit', async (e) => {
         e.preventDefault();
         const number = $('#coownerInput').value.replace(/\D/g, '');
-        try { await api('/api/roles/promote', { method: 'POST', json: { number } }); $('#coownerInput').value = ''; toast('Co-Owner ditambahkan.'); loadUsers(); }
+        try { await api('/api/roles/promote', { method: 'POST', json: { number, role: $('#coownerRole').value } }); $('#coownerInput').value = ''; toast('Role ditambahkan.'); loadUsers(); }
         catch (err) { toast(err.message, 'error'); }
     });
     $('#groupForm').addEventListener('submit', async (e) => {
@@ -652,7 +654,7 @@ function wire() {
     $('#page-users').addEventListener('click', async (e) => {
         const co = e.target.closest('[data-del-co]'), gr = e.target.closest('[data-del-grp]');
         try {
-            if (co && confirm(`Cabut akses Co-Owner +${co.dataset.delCo}?`)) { await api('/api/roles/demote', { method: 'POST', json: { number: co.dataset.delCo } }); toast('Akses Co-Owner dicabut.'); loadUsers(); }
+            if (co && confirm(`Cabut role +${co.dataset.delCo}?`)) { await api('/api/roles/demote', { method: 'POST', json: { number: co.dataset.delCo, role: co.dataset.role } }); toast('Role dicabut.'); loadUsers(); }
             if (gr && confirm('Hapus grup ini dari whitelist? Bot berhenti merespons di grup tersebut.')) { await api('/api/groups/remove', { method: 'POST', json: { jid: gr.dataset.delGrp } }); toast('Grup dihapus dari whitelist.'); loadUsers(); }
         } catch (err) { toast(err.message, 'error'); }
     });

@@ -484,6 +484,7 @@ input[readonly] { color: var(--muted); cursor: default; }
 .alias { margin-left: 6px; font-size: 11.5px; color: var(--muted-2); font-weight: 400; }
 .acc { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 20px; font-size: 11.5px; font-weight: 600; }
 .acc.public { background: var(--green-tint); color: var(--green); }
+.acc.supervisor { background: rgba(160, 120, 255, .15); color: #a78bfa; }
 .acc.coowner { background: rgba(90, 169, 255, .14); color: var(--blue); }
 .acc.owner { background: rgba(245, 185, 66, .15); color: var(--amber); }
 .tag { margin-left: 6px; padding: 2px 8px; border-radius: 20px; font-size: 11px; font-weight: 500; color: var(--muted); background: var(--track); }

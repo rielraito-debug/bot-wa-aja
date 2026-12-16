@@ -162,7 +162,7 @@ register('menu', helpHandler, { permission: 'cmd:help' });
 // AFK
 register('afk', afk.cmdAfk);
 register('back', afk.cmdBack);
-register('afklist', afk.cmdAfkList, { ownerOnly: true });
+register('afklist', afk.cmdAfkList);
 
 // Moderasi
 register('warn', moderation.cmdWarn, { adminOnly: true, groupOnly: true });
@@ -212,7 +212,7 @@ register('jackpot', jackpot.cmdJackpot);
 register('ban', akses.cmdBan);
 register('unban', akses.cmdUnban);
 register('banlist', akses.cmdBanList);
-register('maintenance', akses.cmdMaintenance, { ownerOnly: true });
+register('maintenance', akses.cmdMaintenance);
 register('logpelanggaran', pelanggaran.cmdLog, { groupOnly: true });
 register('antipromo', filters.cmdAntiPromo, { groupOnly: true });
 register('ytmp3', downloader.cmdYtmp3);
@@ -330,13 +330,16 @@ register('resetinv', economy.cmdResetInv, { ownerOnly: true, groupOnly: true });
 register('resetinventory', economy.cmdResetInv, { ownerOnly: true, groupOnly: true, permission: 'cmd:resetinv' });
 register('addcoowner', roleCommands.cmdAddCoowner, { ownerOnly: true });
 register('removecoowner', roleCommands.cmdRemoveCoowner, { ownerOnly: true });
-register('listcoowner', roleCommands.cmdListCoowner, { ownerOnly: true });
+register('listcoowner', roleCommands.cmdListCoowner);
+register('addsupervisor', roleCommands.cmdAddSupervisor);
+register('removesupervisor', roleCommands.cmdRemoveSupervisor);
+register('listsupervisor', roleCommands.cmdListSupervisor);
 register('role', roleCommands.cmdRole);
 
 // Lock Commands
-register('addgroup', groupLock.cmdAddGroup, { ownerOnly: true });
-register('removegroup', groupLock.cmdRemoveGroup, { ownerOnly: true });
-register('listgroups', groupLock.cmdListGroups, { ownerOnly: true });
+register('addgroup', groupLock.cmdAddGroup);
+register('removegroup', groupLock.cmdRemoveGroup);
+register('listgroups', groupLock.cmdListGroups);
 register('lockstatus', groupLock.cmdLockStatus);
 register('setlockaction', groupLock.cmdSetLockAction, { ownerOnly: true });
 
@@ -349,7 +352,7 @@ register('restart', async (sock, msg) => {
 register('botstats', async (sock, msg) => {
     const mem = autoMaintenance.getMemoryMB();
     await sock.sendMessage(msg.key.remoteJid, { text: `📊 *BOT STATS*\n⏱️ Uptime: ${helpers.formatDuration(process.uptime() * 1000)}\n💾 RAM: ${mem.rss} MB` });
-}, { ownerOnly: true });
+});
 
 // ==========================================
 // FEATURE GATE (toggle di dashboard → Fitur & Modul)

@@ -262,3 +262,67 @@ const mainDone = (async () => {
     Date.now = real;
     console.log('✅ test pinjaman lolos');
 })().catch((e) => { console.error('❌ pinjaman', e); process.exit(1); });
+
+
+// ---- role: Owner > Co-Owner (baru) > Supervisor (dulu Co-Owner) > Publik ----
+(async () => {
+    await mainDone;
+    const { execFileSync } = require('child_process');
+    const roles = require('../lib/roles');
+    const roleCommands = require('../lib/roleCommands');
+    const R = roles.ROLES;
+    const cfg = { owner: { number: '6281000000001' } };
+    const out4 = [];
+    const s4 = { sendMessage: async (to, c) => { out4.push(c.text); }, user: { id: '9@s.whatsapp.net' } };
+    const L4 = () => out4[out4.length - 1];
+    const mm = (target, from = jid(1)) => ({ key: { remoteJid: '888@g.us', participant: from }, message: { extendedTextMessage: { text: '', contextInfo: { mentionedJid: [target] } } } });
+
+    // izin
+    const has = (role, cmd) => roles.hasPermission(role, `cmd:${cmd}`);
+    assert.ok(has(R.PRIMARY, 'restart'));
+    for (const c of ['kick', 'warn', 'antilink'.replace('antilink', 'tagall')]) { assert.ok(has(R.SUPERVISOR, c) && has(R.COOWNER, c), c); }
+    for (const c of ['maintenance', 'addgroup', 'removegroup', 'listgroups', 'afklist', 'botstats', 'addsupervisor', 'removesupervisor', 'listsupervisor', 'listcoowner']) {
+        assert.ok(has(R.COOWNER, c), `co-owner boleh ${c}`); assert.ok(!has(R.SUPERVISOR, c), `supervisor tidak boleh ${c}`); assert.ok(!has(R.PUBLIC, c));
+    }
+    for (const c of ['restart', 'backup', 'resetuang', 'resetinv', 'addcoowner', 'removecoowner', 'setlockaction']) assert.ok(!has(R.COOWNER, c), `co-owner TIDAK boleh ${c}`);
+
+    // penetapan & peringkat
+    roles.setSupervisor('6281000000010@s.whatsapp.net', null);
+    roles.setCoowner('6281000000020@s.whatsapp.net', null);
+    assert.strictEqual(roles.getRole('6281000000010@s.whatsapp.net', cfg), R.SUPERVISOR);
+    assert.strictEqual(roles.getRole('6281000000020@s.whatsapp.net', cfg), R.COOWNER);
+    assert.strictEqual(roles.getRole('6281000000001@s.whatsapp.net', cfg), R.PRIMARY);
+    assert.strictEqual(roles.getRole('6281000000099@s.whatsapp.net', cfg), R.PUBLIC);
+    const auth = require('../lib/auth');
+    assert.ok(auth.isCoownerOrHigher('6281000000020@s.whatsapp.net', cfg) && !auth.isCoownerOrHigher('6281000000010@s.whatsapp.net', cfg));
+
+    // .addsupervisor oleh Co-Owner: boleh untuk publik, tidak menurunkan Co-Owner
+    await roleCommands.cmdAddSupervisor(s4, mm('6281000000030@s.whatsapp.net'), [], {}, cfg);
+    assert.ok(/Supervisor/.test(L4()) && roles.getRole('6281000000030@s.whatsapp.net', cfg) === R.SUPERVISOR, L4());
+    await roleCommands.cmdAddSupervisor(s4, mm('6281000000020@s.whatsapp.net'), [], {}, cfg);
+    assert.ok(/lebih tinggi/.test(L4()) && roles.getRole('6281000000020@s.whatsapp.net', cfg) === R.COOWNER, 'Co-Owner tidak turun jadi Supervisor');
+    await roleCommands.cmdAddSupervisor(s4, mm('6281000000001@s.whatsapp.net'), [], {}, cfg);
+    assert.ok(/owner/.test(L4()));
+    // naik pangkat Supervisor → Co-Owner (oleh owner)
+    await roleCommands.cmdAddCoowner(s4, mm('6281000000030@s.whatsapp.net'), [], {}, cfg);
+    assert.strictEqual(roles.getRole('6281000000030@s.whatsapp.net', cfg), R.COOWNER);
+    // .removesupervisor tidak menghapus Co-Owner
+    await roleCommands.cmdRemoveSupervisor(s4, mm('6281000000030@s.whatsapp.net'), [], {}, cfg);
+    assert.ok(/bukan/.test(L4()) && roles.getRole('6281000000030@s.whatsapp.net', cfg) === R.COOWNER);
+    await roleCommands.cmdRemoveCoowner(s4, mm('6281000000030@s.whatsapp.net'), [], {}, cfg);
+    assert.strictEqual(roles.getRole('6281000000030@s.whatsapp.net', cfg), R.PUBLIC);
+    await roleCommands.cmdRemoveSupervisor(s4, mm('6281000000010@s.whatsapp.net'), [], {}, cfg);
+    assert.strictEqual(roles.getRole('6281000000010@s.whatsapp.net', cfg), R.PUBLIC);
+    await roleCommands.cmdListSupervisor(s4, mm('x@s.whatsapp.net'), [], {}, cfg);
+    assert.ok(/Belum ada/.test(L4()));
+
+    // migrasi: role "coowner" lama otomatis jadi "supervisor" (sekali saja)
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'role-mig-'));
+    const lib = path.resolve(__dirname, '../lib');
+    const run = (code) => execFileSync(process.execPath, ['-e', code], { env: { ...process.env, BOT_DATA_DIR: dir }, encoding: 'utf8' }).trim();
+    run(`const {db}=require(${JSON.stringify(lib + '/db')}); db.prepare("INSERT INTO roles (user_jid, role, granted_at) VALUES ('6281111@s.whatsapp.net','coowner',1)").run();`);
+    assert.strictEqual(run(`require(${JSON.stringify(lib + '/roles')}); const {db}=require(${JSON.stringify(lib + '/db')}); console.log(db.prepare("SELECT role FROM roles").get().role)`), 'supervisor', 'co-owner lama → supervisor');
+    run(`const r=require(${JSON.stringify(lib + '/roles')}); r.setCoowner('6282222@s.whatsapp.net', null);`);
+    assert.strictEqual(run(`require(${JSON.stringify(lib + '/roles')}); const {db}=require(${JSON.stringify(lib + '/db')}); console.log(db.prepare("SELECT role FROM roles WHERE user_jid='6282222@s.whatsapp.net'").get().role)`), 'coowner', 'migrasi tidak diulang');
+    console.log('✅ test role (Owner > Co-Owner > Supervisor) lolos');
+})().catch((e) => { console.error('❌ role', e); process.exit(1); });

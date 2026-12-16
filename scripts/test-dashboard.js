@@ -137,10 +137,16 @@ const upload = async (type, buf, mime, name) => {
         assert.equal((await call('POST', '/api/roles/promote', { number: 'abc' })).status, 400);
         assert.equal((await call('POST', '/api/roles/promote', { number: '12' })).status, 400);
         assert.equal((await call('POST', '/api/roles/promote', { number: '+62 815-0000-0001' })).status, 200);
+        assert.equal((await call('POST', '/api/roles/promote', { number: '6281500000002', role: 'supervisor' })).status, 200);
         const l = (await call('GET', '/api/roles')).json;
         assert.ok(l.coowners.some((c) => c.number === '6281500000001'));
+        assert.ok(l.supervisors.some((c) => c.number === '6281500000002'));
+        assert.equal((await call('POST', '/api/roles/promote', { number: '6281500000001', role: 'supervisor' })).status, 400, 'tidak boleh menurunkan Co-Owner lewat tambah Supervisor');
+        assert.equal((await call('POST', '/api/roles/demote', { number: '6281500000001', role: 'supervisor' })).json.removed, false, 'cabut Supervisor tidak menghapus Co-Owner');
         assert.equal((await call('POST', '/api/roles/demote', { number: '6281500000001' })).json.removed, true);
-        assert.equal((await call('GET', '/api/roles')).json.coowners.length, 0);
+        assert.equal((await call('POST', '/api/roles/demote', { number: '6281500000002', role: 'supervisor' })).json.removed, true);
+        const l2 = (await call('GET', '/api/roles')).json;
+        assert.equal(l2.coowners.length, 0); assert.equal(l2.supervisors.length, 0);
     });
     await t('owner utama tidak bisa dijadikan Co-Owner', async () => {
         await call('POST', '/api/config', { owner: { number: '6281200000000' } });
@@ -202,8 +208,8 @@ const upload = async (type, buf, mime, name) => {
     await t('katalog perintah: akses mengikuti roles.js', async () => {
         const c = (await call('GET', '/api/commands')).json;
         const by = Object.fromEntries(c.commands.map((x) => [x.name, x]));
-        assert.equal(c.commands.length, 139);
-        assert.equal(by.ping.access, 'public'); assert.equal(by.rugi.access, 'public'); assert.equal(by.kick.access, 'coowner'); assert.equal(by.restart.access, 'owner'); assert.equal(by.addcoowner.access, 'owner');
+        assert.equal(c.commands.length, 142);
+        assert.equal(by.ping.access, 'public'); assert.equal(by.rugi.access, 'public'); assert.equal(by.kick.access, 'supervisor'); assert.equal(by.maintenance.access, 'coowner'); assert.equal(by.addsupervisor.access, 'coowner'); assert.equal(by.restart.access, 'owner'); assert.equal(by.backup.access, 'owner'); assert.equal(by.addcoowner.access, 'owner');
         assert.ok(c.commands.every((x) => c.categories.some((k) => k.id === x.category)));
     });
 
