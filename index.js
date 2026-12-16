@@ -89,6 +89,8 @@ function loadConfig() {
     }
 }
 loadConfig();
+// Owner tidak dibatasi batas saldo (pengecekan murni di memori; BOT_CONFIG ikut berubah saat config dimuat ulang)
+require('./lib/db').setUncappedChecker((jid) => roles.isPrimaryInMemory(jid, BOT_CONFIG));
 
 // Pantau FOLDER (bukan file). Dashboard menulis config secara atomik (tmp + rename),
 // dan fs.watch pada satu file berhenti bekerja setelah file itu diganti lewat rename.

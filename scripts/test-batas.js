@@ -158,7 +158,61 @@ let members = [
     await economy.cmdResetInv(sock, owner, ['bukanmention']);
     assert(last().includes('Format'));
 
-    // 8. argumen salah
+    // 8. ownerA: saldo tanpa batas (hanya ownerA; pengecekan murni di memori, termasuk ownerA lewat ID @lid)
+    const roles = require('../lib/roles');
+    const dbMod = require('../lib/db');
+    const cfg = { owner: { number: '6281234', multi: ['6289999'] } };
+    dbMod.setUncappedChecker((j) => roles.isPrimaryInMemory(j, cfg));
+    const ownerA = '6281234@s.whatsapp.net';
+    const ownerB = '6289999@s.whatsapp.net';
+    const ownerBal = () => stmts.getEconomy.get(ownerA).balance;
+
+    assert.strictEqual(dbMod.capOf(ownerA), Infinity);
+    assert.strictEqual(dbMod.capOf(ownerB), Infinity, 'owner.multi juga tanpa batas');
+    assert.strictEqual(dbMod.capOf(jidOf(1)), MAX_BALANCE, 'pemain biasa tetap dibatasi');
+    assert.strictEqual(dbMod.capOf('0@s.whatsapp.net'), MAX_BALANCE);
+    assert.strictEqual(dbMod.capOf(null), MAX_BALANCE);
+
+    economy.ensureUser(ownerA);
+    db.prepare('UPDATE economy SET balance=? WHERE user_jid=?').run(MAX_BALANCE - 10, ownerA);
+    economy.addBalance(ownerA, 1_000_000_000);
+    assert.strictEqual(ownerBal(), MAX_BALANCE - 10 + 1_000_000_000, 'addBalance ownerA melewati 50 juta');
+    economy.addBalance(ownerA, 5_000_000_000_000);
+    assert.strictEqual(ownerBal(), MAX_BALANCE - 10 + 1_000_000_000 + 5_000_000_000_000, 'angka besar tetap tepat');
+    stmts.setDaily.run(Date.now(), 1, 700, 700, ownerA);
+    stmts.setWork.run(Date.now(), 300, 300, ownerA);
+    assert.strictEqual(ownerBal(), MAX_BALANCE - 10 + 1_000_000_000 + 5_000_000_000_000 + 1000, 'daily & work ownerA tidak dipotong');
+    // pemain biasa tetap dipotong walau checker terpasang
+    setBal(5, MAX_BALANCE - 10);
+    economy.addBalance(jidOf(5), 1_000_000);
+    assert.strictEqual(bal(5), MAX_BALANCE, 'pemain biasa tetap dibatasi');
+
+    // ownerA yang tercatat lewat ID tersembunyi (@lid) juga tanpa batas
+    roles.rememberLid('777888@lid', ownerA);
+    assert.strictEqual(dbMod.capOf('777888@s.whatsapp.net'), Infinity, 'ownerA lewat @lid');
+    economy.ensureUser('777888@s.whatsapp.net');
+    economy.addBalance('777888@s.whatsapp.net', 200_000_000);
+    assert.strictEqual(stmts.getEconomy.get('777888@s.whatsapp.net').balance, 200_000_000);
+
+    // transfer ke ownerA tidak ditolak karena batas; .balance menampilkan "Tanpa batas"
+    setBal(1, 40_000_000);
+    const toOwner = mk(1); toOwner.message = { extendedTextMessage: { contextInfo: { mentionedJid: [ownerA] } } };
+    const before = ownerBal();
+    await economy.cmdTransfer(sock, toOwner, ['@6281234', '40000000']);
+    assert.strictEqual(ownerBal(), before + 40_000_000, last());
+    const ownerMsg = { key: { remoteJid: '120363@g.us', participant: ownerA } };
+    await economy.cmdBalance(sock, ownerMsg);
+    assert(last().includes('Tanpa batas'), last());
+    await economy.cmdBalance(sock, mk(1));
+    assert(last().includes('50.000.000') && !last().includes('Tanpa batas'), last());
+
+    // checker yang error dianggap "tidak tanpa batas" (aman)
+    dbMod.setUncappedChecker(() => { throw new Error('rusak'); });
+    assert.strictEqual(dbMod.capOf(ownerA), MAX_BALANCE);
+    dbMod.setUncappedChecker(null);
+    assert.strictEqual(dbMod.capOf(ownerA), MAX_BALANCE);
+
+    // 9. argumen salah
     await economy.cmdResetUang(sock, owner, ['hapus']);
     assert(last().includes('Format'));
 
