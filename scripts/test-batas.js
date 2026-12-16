@@ -203,6 +203,9 @@ let members = [
     const ownerMsg = { key: { remoteJid: '120363@g.us', participant: ownerA } };
     await economy.cmdBalance(sock, ownerMsg);
     assert(last().includes('Tanpa batas'), last());
+    const te = stmts.getEconomy.get(ownerA).total_earned;
+    assert(te > 1_000_000_000, 'total earned owner besar');
+    assert(last().includes(`Total earned: *${String(te).replace(/\B(?=(\d{3})+(?!\d))/g, '.')}* koin`), `total earned harus pakai titik ribuan: ${last()}`);
     await economy.cmdBalance(sock, mk(1));
     assert(last().includes('50.000.000') && !last().includes('Tanpa batas'), last());
 
