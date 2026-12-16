@@ -47,6 +47,13 @@ const filters = require('./lib/filters');
 const kartu = require('./lib/kartu');
 const rugi = require('./lib/rugi');
 const resetUang = require('./lib/resetUang');
+const arena = require('./lib/arena');
+const harian = require('./lib/harian');
+const jackpot = require('./lib/jackpot');
+const quiz = require('./lib/quiz');
+const keamanan = require('./lib/keamanan');
+const pelanggaran = require('./lib/pelanggaran');
+const ekstra = require('./lib/ekstra');
 
 // ==========================================
 // CONFIG LOADER
@@ -202,6 +209,29 @@ register('stand', kartu.cmdStand);
 register('tebakangka', kartu.cmdTebakAngka);
 register('angka', kartu.cmdAngka);
 register('rugi', rugi.cmdRugi);
+register('pvp', arena.cmdPvp, { groupOnly: true });
+register('turnamen', arena.cmdTurnamen);
+register('mingguan', arena.cmdMingguan);
+register('jackpot', jackpot.cmdJackpot);
+register('rekap', harian.cmdRekap, { groupOnly: true });
+register('cerdas', quiz.cmdCerdas, { groupOnly: true });
+register('tebakkata', quiz.cmdTebakKata, { groupOnly: true });
+register('skip', quiz.cmdSkip, { groupOnly: true });
+register('addsoal', quiz.cmdAddSoal);
+register('listsoal', quiz.cmdListSoal);
+register('delsoal', quiz.cmdDelSoal);
+register('addkata', quiz.cmdAddKata);
+register('ban', keamanan.cmdBan, { groupOnly: true });
+register('unban', keamanan.cmdUnban, { groupOnly: true });
+register('banlist', keamanan.cmdBanList);
+register('maintenance', keamanan.cmdMaintenance, { ownerOnly: true });
+register('pelanggaran', pelanggaran.cmdPelanggaran, { groupOnly: true });
+register('antipromo', filters.cmdAntiPromo, { groupOnly: true });
+register('jadwalsholat', ekstra.cmdJadwalSholat);
+register('quotes', ekstra.cmdQuotes);
+register('tts', ekstra.cmdTts);
+register('ocr', ekstra.cmdOcr);
+register('ytmp3', downloader.cmdYtMp3);
 register('pet', pet.cmdPet);
 register('adopt', pet.cmdAdopt);
 register('feed', pet.cmdFeed);
@@ -318,6 +348,8 @@ const FEATURE_GATES = {
     shop: 'economy', toko: 'economy', beli: 'economy',
     lelang: 'economy', bid: 'economy', lelangaktif: 'economy', batallelang: 'economy',
     blackjack: 'economy', hit: 'economy', stand: 'economy', tebakangka: 'economy', angka: 'economy', rugi: 'economy',
+    pvp: 'economy', turnamen: 'economy', mingguan: 'economy', jackpot: 'economy', cerdas: 'economy', tebakkata: 'economy', skip: 'economy',
+    ytmp3: 'video',
     pet: 'economy', adopt: 'economy', feed: 'economy', train: 'economy', petjual: 'economy',
     rank: 'economy', level: 'economy', toplevel: 'economy',
     tiktok: 'video', ig: 'video', yt: 'video',
@@ -350,9 +382,13 @@ async function handleMessage(sock, msg) {
         if (!auth.isOwner(senderNorm, BOT_CONFIG)) return;
     }
 
+    // 1b. Pengguna yang di-ban diabaikan sepenuhnya (kecuali owner)
+    if (!auth.isOwner(senderNorm, BOT_CONFIG) && keamanan.isBanned(senderNorm)) return;
+
     // 2. Track Stats
     try {
         const now = Date.now();
+        harian.recordActivity(from, senderNorm);
         stmts.bumpUser.run(senderNorm, now, now);
         stmts.bumpHourMessage.run(Math.floor(now / 3600000));
     } catch {}
@@ -372,6 +408,7 @@ async function handleMessage(sock, msg) {
         // Jawaban tebak gambar diketik tanpa titik
         if (BOT_CONFIG.bot?.mode !== 'self' || roles.getRole(senderNorm, BOT_CONFIG) !== roles.ROLES.PUBLIC) {
             await tebak.checkAnswer(sock, msg, text);
+            await quiz.checkAnswer(sock, msg, text);
             if (BOT_CONFIG.features?.economy !== false) await level.onMessage(sock, msg, text).catch((e) => logger.error({ err: e.message }, 'level'));
             await filters.autoReply(sock, msg, text).catch((e) => logger.error({ err: e.message }, 'autoreply'));
         }
@@ -386,6 +423,11 @@ async function handleMessage(sock, msg) {
     const userRole = roles.getRole(senderNorm, BOT_CONFIG);
     // Mode "Self" (dashboard): hanya Owner & Co-Owner yang boleh memakai bot
     if (BOT_CONFIG.bot?.mode === 'self' && userRole === roles.ROLES.PUBLIC) return;
+    // Mode maintenance: hanya owner dan co-owner
+    if (keamanan.maintenance() && userRole === roles.ROLES.PUBLIC) {
+        if (keamanan.maintenanceNotice(from)) await sock.sendMessage(from, { text: keamanan.maintenanceMsg() }).catch(() => {});
+        return;
+    }
     if (command.ownerOnly && userRole !== roles.ROLES.PRIMARY) return;
     if (!command.ownerOnly && !roles.hasPermission(userRole, command.permission)) return;
     if (command.groupOnly && !from.endsWith('@g.us')) return;
@@ -474,6 +516,7 @@ async function startBot() {
                 if (BOT_CONFIG.owner?.number && currentSock) await currentSock.sendMessage(`${BOT_CONFIG.owner.number}@s.whatsapp.net`, { text });
             });
             auction.init(sock);
+            harian.start(sock, () => BOT_CONFIG);
             setTimeout(() => groupLock.scanOnConnect(sock, BOT_CONFIG), 5000);
         }
     });
