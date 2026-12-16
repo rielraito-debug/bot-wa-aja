@@ -202,7 +202,7 @@ const upload = async (type, buf, mime, name) => {
     await t('katalog perintah: akses mengikuti roles.js', async () => {
         const c = (await call('GET', '/api/commands')).json;
         const by = Object.fromEntries(c.commands.map((x) => [x.name, x]));
-        assert.equal(c.commands.length, 115);
+        assert.equal(c.commands.length, require('../lib/commandCatalog').COMMANDS.length);
         assert.equal(by.ping.access, 'public'); assert.equal(by.rugi.access, 'public'); assert.equal(by.kick.access, 'coowner'); assert.equal(by.restart.access, 'owner'); assert.equal(by.addcoowner.access, 'owner');
         assert.ok(c.commands.every((x) => c.categories.some((k) => k.id === x.category)));
     });
@@ -251,6 +251,12 @@ const upload = async (type, buf, mime, name) => {
         for (const a of html.matchAll(/data-page="(\w+)"/g)) assert.ok(pages.includes(a[1]), `menu ${a[1]} tanpa halaman`);
     });
 
+    await t('unduh backup ditolak (403) bila dashboard tanpa password', async () => {
+        const { status, json } = await call('GET', '/api/backup/download');
+        assert.equal(status, 403);
+        assert.match(json.error, /DASHBOARD_PASSWORD/);
+    });
+
     server.close();
 
     // ---- proteksi password (proses terpisah) ----
@@ -269,6 +275,14 @@ const upload = async (type, buf, mime, name) => {
             assert.equal((await fetch(u + '/api/config', hdr('rielku:salah'))).status, 401);
             assert.equal((await fetch(u + '/api/config', hdr('admin:s3cret!'))).status, 401);
             assert.equal((await fetch(u + '/api/config', { method: 'POST', body: '{}', headers: { 'Content-Type': 'application/json' } })).status, 401);
+            // unduh backup: wajib login, hasilnya file gzip database
+            assert.equal((await fetch(u + '/api/backup/download')).status, 401);
+            const dl = await fetch(u + '/api/backup/download', hdr('rielku:s3cret!'));
+            assert.equal(dl.status, 200);
+            assert.match(dl.headers.get('content-disposition'), /attachment; filename="bot-backup-.*\.db\.gz"/);
+            const bytes = Buffer.from(await dl.arrayBuffer());
+            assert.ok(bytes[0] === 0x1f && bytes[1] === 0x8b, 'harus berupa gzip');
+            assert.equal(require('zlib').gunzipSync(bytes).slice(0, 15).toString(), 'SQLite format 3');
         } finally { child.kill(); }
     });
 

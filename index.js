@@ -49,6 +49,14 @@ const quest = require('./lib/quest');
 const bank = require('./lib/bank');
 const gacha = require('./lib/gacha');
 const backup = require('./lib/backup');
+const restore = require('./lib/restore');
+const ownerTools = require('./lib/ownerTools');
+const guard = require('./lib/guard');
+const groupAdmin = require('./lib/groupAdmin');
+const rangkum = require('./lib/rangkum');
+const tools = require('./lib/tools');
+const notes = require('./lib/notes');
+const polling = require('./lib/polling');
 const rugi = require('./lib/rugi');
 
 // ==========================================
@@ -151,6 +159,8 @@ register('ping', async (sock, msg) => {
 const helpHandler = (sock, msg, args, ctx, botConfig) => menu.sendMenu(sock, msg, commands, ctx, botConfig);
 register('help', helpHandler);
 register('menu', helpHandler, { permission: 'cmd:help' });
+register('menuekonomi', (sock, msg, args, ctx, botConfig) => menu.sendCategoryMenu('ekonomi')(sock, msg, commands, ctx, botConfig), { permission: 'cmd:help' });
+register('menugame', (sock, msg, args, ctx, botConfig) => menu.sendCategoryMenu('game')(sock, msg, commands, ctx, botConfig), { permission: 'cmd:help' });
 
 // AFK
 register('afk', afk.cmdAfk);
@@ -310,6 +320,34 @@ register('setlockaction', groupLock.cmdSetLockAction, { ownerOnly: true });
 
 // Owner
 register('backup', backup.cmdBackup, { ownerOnly: true });
+register('restore', restore.cmdRestore, { ownerOnly: true });
+register('broadcast', ownerTools.cmdBroadcast, { ownerOnly: true });
+register('ban', ownerTools.cmdBan, { ownerOnly: true });
+register('unban', ownerTools.cmdUnban, { ownerOnly: true });
+register('banlist', ownerTools.cmdBanList, { ownerOnly: true });
+
+// Penjaga & manajemen grup
+register('verifikasi', guard.cmdVerifikasi, { groupOnly: true, adminOnly: true });
+register('antidelete', guard.cmdAntiDelete, { groupOnly: true, adminOnly: true });
+register('mute', guard.cmdMute, { groupOnly: true, adminOnly: true });
+register('unmute', guard.cmdUnmute, { groupOnly: true, adminOnly: true });
+register('rules', groupAdmin.cmdRules, { groupOnly: true });
+register('setrules', groupAdmin.cmdSetRules, { groupOnly: true, adminOnly: true });
+register('kickinactive', groupAdmin.cmdKickInactive, { groupOnly: true, adminOnly: true });
+register('jadwalgrup', groupAdmin.cmdJadwalGrup, { groupOnly: true, adminOnly: true });
+
+// AI & utilitas tambahan
+register('rangkum', rangkum.cmdRangkum, { groupOnly: true });
+register('ocr', tools.cmdOcr);
+register('jadwalsholat', tools.cmdJadwalSholat);
+register('tts', tools.cmdTts);
+register('qr', tools.cmdQr);
+register('note', notes.cmdNote, { groupOnly: true });
+register('todo', notes.cmdTodo, { groupOnly: true });
+register('polling', polling.cmdPolling, { groupOnly: true });
+register('vote', polling.cmdVote, { groupOnly: true });
+register('absen', polling.cmdAbsen, { groupOnly: true });
+register('hadir', polling.cmdHadir, { groupOnly: true });
 register('restart', async (sock, msg) => {
     await sock.sendMessage(msg.key.remoteJid, { text: '🔄 Restarting bot...' });
     setTimeout(() => process.exit(0), 1000);
@@ -336,6 +374,7 @@ const FEATURE_GATES = {
     blackjack: 'economy', hit: 'economy', stand: 'economy', tebakangka: 'economy', angka: 'economy', rugi: 'economy',
     pet: 'economy', adopt: 'economy', feed: 'economy', train: 'economy', petjual: 'economy',
     rank: 'economy', level: 'economy', toplevel: 'economy',
+    rangkum: 'ai', ocr: 'ai',
     mines: 'economy', buka: 'economy', cashout: 'economy', quest: 'economy', misi: 'economy', bank: 'economy', deposit: 'economy', tarik: 'economy', rob: 'economy', gacha: 'economy',
     tiktok: 'video', ig: 'video', yt: 'video',
     afk: 'afk', back: 'afk', afklist: 'afk',
@@ -365,6 +404,22 @@ async function handleMessage(sock, msg) {
     // 1. Group Lock
     if (from.endsWith('@g.us') && !groupLock.isWhitelisted(from)) {
         if (!auth.isOwner(senderNorm, BOT_CONFIG)) return;
+    }
+
+    // 1b. Pengguna yang diblokir (.ban) diabaikan total; yang di-mute pesannya dihapus
+    if (!auth.isOwner(senderNorm, BOT_CONFIG)) {
+        if (stmts.getBlack.get(senderNorm)) return;
+        if (from.endsWith('@g.us') && guard.isMuted(from, senderNorm)) {
+            await sock.sendMessage(from, { delete: msg.key }).catch(() => {});
+            return;
+        }
+    }
+    if (from.endsWith('@g.us')) {
+        guard.remember(msg, text); // untuk anti-delete (hanya bila aktif di grup ini)
+        if (text) {
+            await guard.checkVerify(sock, msg, text).catch((e) => logger.error({ err: e.message }, 'verify'));
+            if (!text.startsWith(prefix)) rangkum.record(msg, text);
+        }
     }
 
     // 2. Track Stats
@@ -498,7 +553,10 @@ async function startBot() {
     sock.ev.on('creds.update', saveCreds);
     sock.ev.on('messages.upsert', async ({ messages, type }) => {
         if (type !== 'notify') return;
-        for (const msg of messages) { await handleMessage(sock, msg).catch(e => logger.error({ err: e.message }, 'msg error')); }
+        for (const msg of messages) {
+            if (await guard.onRevoke(sock, msg).catch((e) => { logger.error({ err: e.message }, 'antidelete'); return true; })) continue;
+            await handleMessage(sock, msg).catch(e => logger.error({ err: e.message }, 'msg error'));
+        }
     });
 
     sock.ev.on('group-participants.update', async (update) => {
@@ -522,7 +580,10 @@ async function startBot() {
             if (action === 'add') {
                 stats.trackJoin(groupJid, userJid);
                 await welcome.sendWelcome(sock, groupJid, userJid, BOT_CONFIG);
+                await groupAdmin.sendRules(sock, groupJid).catch(() => {});
+                await guard.onJoin(sock, groupJid, userJid).catch((e) => logger.error({ err: e.message }, 'verify join'));
             } else if (action === 'remove') {
+                guard.onLeave(groupJid, userJid);
                 await welcome.sendGoodbye(sock, groupJid, userJid, BOT_CONFIG);
                 try { stmts.resetWarn.run(groupJid, helpers.normalizeJid(userJid)); } catch {}
             }
@@ -534,6 +595,8 @@ async function startBot() {
 autoMaintenance.start();
 remind.start(() => (botConnected ? currentSock : null));
 backup.start(() => (botConnected ? currentSock : null), () => BOT_CONFIG);
+guard.start(() => (botConnected ? currentSock : null));
+groupAdmin.startScheduler(() => (botConnected ? currentSock : null));
 import('@kaze012/ichigo-baileys').then((baileys) => {
     ({ default: makeWASocket, useMultiFileAuthState, DisconnectReason, fetchLatestBaileysVersion, makeCacheableSignalKeyStore, downloadMediaMessage } = baileys);
     return startBot();

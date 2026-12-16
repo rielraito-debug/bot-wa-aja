@@ -481,6 +481,19 @@ app.get('/api/about', (req, res) => {
 const NUMBER_RE = /^\d{8,15}$/;
 const GROUP_RE = /^[\w.-]+@g\.us$/;
 
+// Unduh backup database (gzip). Berisi data semua pengguna, jadi hanya aktif bila dashboard diberi password.
+app.get('/api/backup/download', async (req, res) => {
+    if (!DASH_PASS) return res.status(403).json({ error: 'Unduh backup dimatikan: isi DASHBOARD_PASSWORD di .env lalu restart dashboard.' });
+    try {
+        const { buffer, fileName } = await require('../lib/backup').makeBackup();
+        res.set({ 'Content-Type': 'application/gzip', 'Content-Disposition': `attachment; filename="${fileName}"`, 'Content-Length': buffer.length, 'Cache-Control': 'no-store' });
+        res.send(buffer);
+    } catch (e) {
+        logger.error({ err: e.message }, 'Unduh backup gagal');
+        res.status(500).json({ error: 'Gagal membuat backup.' });
+    }
+});
+
 app.get('/api/roles', (req, res) => {
     const cfg = readConfig();
     res.json({
