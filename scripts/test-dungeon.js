@@ -117,6 +117,29 @@ assert.strictEqual(dg.xpFactor(60, dg.ZONES[0]), 0.1);
     assert(out[6].includes('Gua Goblin'));
     await dg.cmdDungeon(sock, msg, ['zona', 'x']);
     assert(out[7].includes('tidak valid'));
+    // 11. latihan pemain: XP 50-100, cooldown 10 menit, dan level maksimum
+    stmts.delCooldown.run(jid, 'latihan');
+    setPlayer({ level: 1, xp: 0 });
+    let training = dg.trainingTx(jid, Date.now(), () => 0);
+    assert.strictEqual(training.status, 'done');
+    assert.strictEqual(training.gain, 50);
+    assert.strictEqual(dg.trainingTx(jid, Date.now(), () => 1).status, 'cooldown');
+    stmts.delCooldown.run(jid, 'latihan');
+    setPlayer({ level: dg.MAX_LEVEL, xp: 0 });
+    assert.strictEqual(dg.trainingTx(jid, Date.now(), () => 0).status, 'max');
+
+    // 12. pet menjadi pendamping, menambah serangan, dan mendapat 25 XP saat menang
+    require('../lib/pet'); // membuat tabel pets pada database tes
+    db.prepare('INSERT OR REPLACE INTO pets (user_jid, species, name, xp, satiety, happiness, updated_at) VALUES (?, ?, ?, ?, 80, 80, ?)')
+        .run(jid, 'anjing', 'Buddy', 0, Date.now());
+    setPlayer({ level: 60, zone: 1, unlocked: 1, kills: 0 });
+    stmts.delCooldown.run(jid, 'dungeon');
+    const petHunt = dg.huntTx(jid, Date.now(), () => 0, false);
+    assert.strictEqual(petHunt.win, true);
+    assert(petHunt.companion && petHunt.companion.atk > 0, 'pet ikut bertarung');
+    assert.strictEqual(petHunt.petXp, 25);
+    assert.strictEqual(db.prepare('SELECT xp FROM pets WHERE user_jid=?').get(jid).xp, 25);
+
     console.log('✅ Semua tes dungeon lolos');
     console.log('\n--- contoh output berburu ---\n' + out[0]);
 })().catch((e) => { console.error(e); process.exit(1); });
