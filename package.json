@@ -13,11 +13,12 @@
     "test:db": "node scripts/test-db.js",
     "test:dashboard": "node scripts/test-dashboard.js",
     "check:commands": "node scripts/check-commands.js",
-    "test": "npm run check:commands && npm run test:dashboard && npm run test:judi && npm run test:fitur && npm run test:batas",
+    "test": "npm run check:commands && npm run test:dashboard && npm run test:judi && npm run test:fitur && npm run test:batas && npm run test:audit",
     "test:dungeon": "node scripts/test-dungeon.js",
     "test:judi": "node scripts/test-judi.js",
     "test:fitur": "node scripts/test-fitur.js",
-    "test:batas": "node scripts/test-batas.js"
+    "test:batas": "node scripts/test-batas.js",
+    "test:audit": "node scripts/test-audit.js"
   },
   "dependencies": {
     "@hapi/boom": "^10.0.1",
