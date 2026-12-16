@@ -514,8 +514,15 @@ async function handleMessage(sock, msg) {
 
     // 7. Rate Limit (jeda command diatur dari dashboard, dalam detik)
     const cooldownSec = Number(BOT_CONFIG.bot?.cooldown);
-    const cooldownMs = Number.isFinite(cooldownSec) && cooldownSec >= 0 ? cooldownSec * 1000 : undefined;
-    if (!rateLimit.check(senderNorm, cmd, cooldownMs).allowed) return;
+    const defaultCooldownMs = Number.isFinite(cooldownSec) && cooldownSec >= 0 ? cooldownSec * 1000 : undefined;
+    // Satu jeda bersama untuk seluruh mini-game dan seluruh aksi/sesi judi agar tidak bisa spam dengan ganti command.
+    const MINI_GAME_COMMANDS = new Set(['tebakanime', 'tebakgambar', 'hint', 'nyerah', 'cerdas', 'tebakkata', 'pvp', 'mancing', 'nanem', 'tambang', 'dungeon', 'berburu']);
+    const JUDI_COMMANDS = new Set(['slot', 'koin', 'dadu', 'suit', 'blackjack', 'hit', 'stand', 'tebakangka', 'angka', 'mines', 'buka', 'cashout']);
+    const isMiniGame = MINI_GAME_COMMANDS.has(cmd);
+    const isJudi = JUDI_COMMANDS.has(cmd);
+    const rateKey = isJudi ? 'judi-session' : isMiniGame ? 'minigame-session' : cmd;
+    const rateMs = isJudi ? 50_000 : isMiniGame ? 30_000 : defaultCooldownMs;
+    if (!rateLimit.check(senderNorm, rateKey, rateMs).allowed) return;
 
     // 7b. Feature gate
     const gate = FEATURE_GATES[cmd];
