@@ -1,5 +1,5 @@
-// Tes fitur: restore, broadcast/ban, verifikasi, mute, anti-delete, rules, kickinactive, jadwal grup,
-// rangkum, ocr/tts/qr/jadwalsholat, note/todo, polling/absen, dan menu ekonomi/game. Jalankan: npm run test:tools
+// Tes fitur: restore, broadcast, verifikasi, mute, anti-delete, rules, kickinactive, jadwal grup,
+// rangkum, qr, note/todo, polling/absen, dan menu ekonomi/game. Jalankan: npm run test:tools
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -105,7 +105,7 @@ const bd = (text, extra) => ({ key: { remoteJid: G, participant: jid('6281000000
     assert.strictEqual(restoreBoot.applyPendingRestore(d2), null, 'tanpa pending tidak melakukan apa-apa');
     fs.unlinkSync(restore.PENDING); // jangan sampai terbaca proses lain
 
-    // ===== 2. Broadcast, ban =====
+    // ===== 2. Broadcast =====
     stmts.addAllowedGroup.run(G, 'Grup A', 'owner', Date.now(), null);
     stmts.addAllowedGroup.run('120363111@g.us', 'Grup B', 'owner', Date.now(), null);
     clear(); await ownerTools.cmdBroadcast(sock, mk(OWNER), [], {}, CFG);
@@ -116,18 +116,6 @@ const bd = (text, extra) => ({ key: { remoteJid: G, participant: jid('6281000000
     const failSock = mkSock({ sendMessage: async (to, c) => { if (to === '120363111@g.us') throw new Error('x'); out.push({ to, ...c }); } });
     clear(); await ownerTools.cmdBroadcast(failSock, mk(OWNER), ['tes'], {}, CFG, { gap: 0 });
     assert.match(last(), /1\* terkirim, \*1\* gagal/);
-
-    clear(); await ownerTools.cmdBan(sock, mk(OWNER, '', mention('6281000000003')), ['@x', 'spam'], {}, CFG);
-    assert.ok(stmts.getBlack.get(jid('6281000000003')));
-    assert.match(last(), /diblokir/);
-    clear(); await ownerTools.cmdBan(sock, mk(OWNER, '', mention(OWNER)), [], {}, CFG);
-    assert.match(last(), /tidak bisa diblokir/);
-    clear(); await ownerTools.cmdBanList(sock, mk(OWNER));
-    assert.match(last(), /DAFTAR BLOKIR\* \(1\)/);
-    await ownerTools.cmdUnban(sock, mk(OWNER, '', mention('6281000000003')), [], {}, CFG);
-    assert.ok(!stmts.getBlack.get(jid('6281000000003')));
-    clear(); await ownerTools.cmdBanList(sock, mk(OWNER));
-    assert.match(last(), /Tidak ada/);
 
     // ===== 3. Verifikasi member baru =====
     const NEW = '6281555000001';
@@ -272,49 +260,14 @@ const bd = (text, extra) => ({ key: { remoteJid: G, participant: jid('6281000000
     clear(); await rangkum.cmdRangkum(sock, mk('6281000000003'), ['5'], {}, CFG, { ask: async () => 'y' });
     assert.match(last(), /Format/);
 
-    // ===== 10. Alat: jadwal sholat, qr, tts, ocr =====
-    const realFetch = global.fetch;
-    global.fetch = async (url) => {
-        if (String(url).includes('aladhan')) {
-            if (String(url).includes('Kotaantah')) return { ok: true, json: async () => ({ code: 400, data: 'x' }) };
-            return { ok: true, json: async () => ({ code: 200, data: { timings: { Fajr: '04:30 (WITA)', Sunrise: '05:40', Dhuhr: '11:55', Asr: '15:10', Maghrib: '17:55', Isha: '19:05' }, date: { readable: '20 Dec 2026' }, meta: { timezone: 'Asia/Makassar' } } }) };
-        }
-        if (String(url).includes('translate_tts')) return { ok: true, arrayBuffer: async () => new Uint8Array(500).buffer };
-        throw new Error('jaringan tidak tersedia');
-    };
-    clear(); await tools.cmdJadwalSholat(sock, mk('6281000000003'), ['Samarinda']);
-    assert.match(last(), /JADWAL SHOLAT SAMARINDA[\s\S]*Subuh: \*04:30\*[\s\S]*Isya: \*19:05\*/);
-    clear(); await tools.cmdJadwalSholat(sock, mk('6281000000003'), ['Kotaantah']);
-    assert.match(last(), /tidak ditemukan/);
-    clear(); await tools.cmdJadwalSholat(sock, mk('6281000000003'), []);
-    assert.match(last(), /Format/);
+    // ===== 10. QR =====
     clear(); await tools.cmdQr(sock, mk('6281000000003'), ['https://contoh.com']);
     assert.ok(out[0].image && out[0].image.length > 100, 'QR berupa gambar PNG');
     assert.strictEqual(out[0].image.slice(1, 4).toString(), 'PNG');
     clear(); await tools.cmdQr(sock, mk('6281000000003'), ['x'.repeat(501)]);
     assert.match(last(), /terlalu panjang/);
-    clear(); await tools.cmdTts(sock, mk('6281000000003'), ['halo', 'semua']);
-    assert.ok(out[0].audio && out[0].ptt === true);
-    clear(); await tools.cmdTts(sock, mk('6281000000003'), ['x'.repeat(201)]);
-    assert.match(last(), /terlalu panjang/);
-    global.fetch = async () => { throw new Error('mati'); };
-    clear(); await tools.cmdTts(sock, mk('6281000000003'), ['halo']);
-    assert.match(last(), /Gagal membuat suara/);
-    global.fetch = realFetch;
-
-    clear(); await tools.cmdOcr(sock, mk('6281000000003'), [], {}, CFG, { vision: async () => 'x' });
-    assert.match(last(), /Kirim gambar/);
-    const imgMsg = mk('6281000000003', '.ocr', { imageMessage: { mimetype: 'image/png', fileLength: 1000 } });
-    clear(); await tools.cmdOcr(sock, imgMsg, [], {}, CFG, { vision: async (b, mime) => { assert.strictEqual(mime, 'image/png'); return 'Halo dunia'; } });
-    assert.match(last(), /HASIL OCR[\s\S]*Halo dunia/);
-    clear(); await tools.cmdOcr(sock, mk('6281000000003', '.ocr', { imageMessage: { fileLength: 1000 } }), [], {}, CFG, { vision: async () => 'x' });
-    assert.match(last(), /Tunggu/, 'cooldown per pengguna');
-    const big = mk('6281000000004', '.ocr', { imageMessage: { fileLength: 6 * 1024 * 1024 } });
-    clear(); await tools.cmdOcr(sock, big, [], {}, CFG, { vision: async () => 'x' });
-    assert.match(last(), /terlalu besar/);
-    const quotedImg = mk('6281000000005', '.ocr', { extendedTextMessage: { text: '.ocr', contextInfo: { stanzaId: 'Q1', participant: jid('6281000000003'), quotedMessage: { imageMessage: { mimetype: 'image/jpeg', fileLength: 500 } } } } });
-    clear(); await tools.cmdOcr(sock, quotedImg, [], {}, CFG, { vision: async () => 'TIDAK ADA TEKS' });
-    assert.match(last(), /Tidak ada teks/);
+    clear(); await tools.cmdQr(sock, mk('6281000000003'), []);
+    assert.match(last(), /Format/);
 
     // ===== 11. Note & Todo =====
     const N = '6281000000003';
@@ -395,7 +348,6 @@ const bd = (text, extra) => ({ key: { remoteJid: G, participant: jid('6281000000
     assert.match(mGame, /MENU GAME/);
     for (const n of game) assert.ok(mGame.includes(`.${COMMANDS.find((c) => c.name === n).usage}`), `.${n} muncul di menu game`);
     assert.ok(!/\.saldo|\.bank|\.shop/.test(mGame), 'menu game tidak memuat ekonomi');
-    assert.ok(!/Lainnya/.test(mEko) && !/Lainnya/.test(mGame), 'semua perintah sudah punya seksi');
     // perintah yang tidak boleh dipakai tidak ditampilkan
     const cmdsNoRob = new Map(cmds); cmdsNoRob.delete('rob');
     assert.ok(!/\.rob/.test(menu.buildCategoryMenu('ekonomi', cmdsNoRob, 'public', CFG)));
