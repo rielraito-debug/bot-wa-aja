@@ -86,7 +86,7 @@ const seq = (...v) => { let i = 0; return () => v[i++ % v.length]; };
     assert.strictEqual(bal(12), 500);
     setBal(12, 50_000);
     await gacha.cmdGacha(sock, mk(12), ['bronze', '5'], {}, {}, seq(0.0)); // selalu hadiah pertama (Rongsokan)
-    assert.strictEqual(bal(12), 45_000); assert.strictEqual(stmts.getItem.get(jid(12), 'gc_rongsok').quantity, 5);
+    assert.strictEqual(bal(12), 37_500); assert.strictEqual(stmts.getItem.get(jid(12), 'gc_rongsok').quantity, 5);
     assert.ok(items.getItemMeta('gc_rongsok')); assert.match(last(), /Rongsokan/);
     await gacha.cmdGacha(sock, mk(12), ['bronze', '99'], {}, {}); assert.match(last(), /1–10/);
     setBal(12, 150_000);
