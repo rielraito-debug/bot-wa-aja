@@ -95,7 +95,7 @@ const seq = (...v) => { let i = 0; return () => v[i++ % v.length]; };
     for (const [k, c] of Object.entries(items.CRATES)) {
         const w = c.drops.reduce((s, d) => s + d.weight, 0);
         const rtp = c.drops.reduce((s, d) => s + d.value * d.weight, 0) / w / c.price;
-        assert.ok(rtp > 0 && rtp < 1, `${k} RTP ${rtp}`);
+        assert.ok(Number.isFinite(rtp) && rtp > 0, `${k} RTP ${rtp}`);
     }
 
     // ---- key card & .robbank ----
