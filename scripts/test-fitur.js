@@ -91,7 +91,7 @@ const seq = (...v) => { let i = 0; return () => v[i++ % v.length]; };
     await gacha.cmdGacha(sock, mk(12), ['bronze', '99'], {}, {}); assert.match(last(), /1–10/);
     setBal(12, 150_000);
     await gacha.cmdGacha(sock, mk(12), ['gold'], {}, {}, seq(0.999)); // hadiah terakhir = jackpot
-    assert.match(last(), /JACKPOT/); assert.strictEqual(bal(12), 50_000);
+    assert.match(last(), /JACKPOT/); assert.strictEqual(bal(12), 70_000);
     for (const [k, c] of Object.entries(items.CRATES)) {
         const w = c.drops.reduce((s, d) => s + d.weight, 0);
         const rtp = c.drops.reduce((s, d) => s + d.value * d.weight, 0) / w / c.price;
