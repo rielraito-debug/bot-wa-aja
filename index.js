@@ -528,7 +528,10 @@ async function handleMessage(sock, msg) {
     const JUDI_COMMANDS = new Set(['slot', 'koin', 'dadu', 'suit', 'blackjack', 'hit', 'stand', 'tebakangka', 'angka', 'mines', 'buka', 'cashout']);
     const isMiniGame = MINI_GAME_COMMANDS.has(cmd);
     const isJudi = JUDI_COMMANDS.has(cmd);
-    const rateKey = isJudi ? 'judi-session' : isMiniGame ? 'minigame-session' : cmd;
+    // Pisahkan jeda sesi singkat tiap aktivitas agar mancing, nanem, dan tambang
+    // tidak saling mengunci. Cooldown panjang tiap pekerjaan tetap terpisah.
+    const isGatheringGame = ['mancing', 'nanem', 'tambang'].includes(cmd);
+    const rateKey = isJudi ? 'judi-session' : isGatheringGame ? `minigame-session:${cmd}` : isMiniGame ? 'minigame-session' : cmd;
     const rateMs = isJudi ? 50_000 : isMiniGame ? 30_000 : defaultCooldownMs;
     const rateResult = rateLimit.check(senderNorm, rateKey, rateMs);
     if (!rateResult.allowed) {
