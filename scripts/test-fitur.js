@@ -143,7 +143,7 @@ const seq = (...v) => { let i = 0; return () => v[i++ % v.length]; };
     const expect = Math.floor(1000 * kartu.minesMultiplier(2, 3));
     assert.strictEqual(bal(13), 9000 + expect);
     // kena bom
-    advance(31_000);
+    advance(51_000); // cooldown judi bersama 50 detik
     await kartu.cmdMines(sock, mk(13), ['500', '3'], {}, {}, NO_SHUFFLE);
     await kartu.cmdBuka(sock, mk(13), ['1']); assert.match(last(), /BOOM/); assert.match(last(), /💣/);
     assert.strictEqual(bal(13), 9000 + expect - 500);
