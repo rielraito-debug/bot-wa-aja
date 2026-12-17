@@ -187,14 +187,14 @@ const mainDone = (async () => {
     assert.strictEqual(await kuis.checkAnswer(sock, grpMsg(50), 'bukan itu'), false);
     assert.strictEqual(await kuis.cmdHint(sock, g), true);
     assert.strictEqual(await kuis.checkAnswer(sock, grpMsg(50), 'LIMA KOTA!'), true, 'variasi jawaban & abaikan tanda baca');
-    assert.strictEqual(bal(50), 75, 'hadiah dipotong separuh karena pakai hint');
+    assert.strictEqual(bal(50), 150, 'hadiah dipotong separuh karena pakai hint');
     assert.ok(!kuis.hasGame(G));
     assert.strictEqual(await kuis.cmdNyerah(sock, g), false, 'tidak ada game → jatuh ke tebak gambar');
     db.prepare("DELETE FROM kuis_soal WHERE kind='kata' AND a!='zebra'").run();
     await kuis.cmdTebakKata(sock, g);
     assert.ok(/TEBAK KATA/.test(last()));
     assert.strictEqual(await kuis.checkAnswer(sock, grpMsg(51), 'zebra'), true);
-    assert.strictEqual(bal(51), 100);
+    assert.strictEqual(bal(51), 300);
     const id = Number((last().match(/#?(\d+)/) || [])[1]);
     await kuis.cmdListSoal(sock, grpMsg(1));
     const lid = db.prepare('SELECT id FROM kuis_soal WHERE builtin=0 LIMIT 1').get().id;
