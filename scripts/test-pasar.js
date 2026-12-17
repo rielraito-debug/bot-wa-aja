@@ -72,7 +72,7 @@ const bal = (n) => stmts.getEconomy.get(jid(n)).balance;
     // item hasil game tetap dijual sesuai nilainya
     const gm = items.allItemMetas().find((i) => !i.buyable);
     stmts.addItem.run(jid(5), gm.id, 1); const b2 = bal(5);
-    await minigame.cmdSell(sock, m(5), [gm.id, '1']); assert.strictEqual(bal(5) - b2, gm.value, 'item game dijual penuh');
+    await minigame.cmdSell(sock, m(5), [gm.id, '1']); assert.strictEqual(bal(5) - b2, gm.value - Math.floor(gm.value * 0.06), 'item game dijual setelah pajak 6%');
 
     // lelang: tidak bisa menawar kalau melewati batas kepemilikan
     give(6, MAX_BALANCE); give(7, MAX_BALANCE);
