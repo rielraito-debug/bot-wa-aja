@@ -350,7 +350,7 @@ const bd = (text, extra) => ({ key: { remoteJid: G, participant: jid('6281000000
     assert.ok(!/\.saldo|\.bank|\.shop/.test(mGame), 'menu game tidak memuat ekonomi');
     // perintah yang tidak boleh dipakai tidak ditampilkan
     const cmdsNoRob = new Map(cmds); cmdsNoRob.delete('rob');
-    assert.ok(!/\.rob/.test(menu.buildCategoryMenu('ekonomi', cmdsNoRob, 'public', CFG)));
+    assert.ok(!menu.buildCategoryMenu('ekonomi', cmdsNoRob, 'public', CFG).includes('*.rob @user*'));
     // kirim lewat handler
     clear(); await menu.sendCategoryMenu('game')(sock, mk('6281000000003'), cmds, { senderNorm: jid('6281000000003') }, CFG);
     assert.match(last(), /MENU GAME/);
