@@ -561,6 +561,7 @@ async function handleMessage(sock, msg) {
 let isShuttingDown = false;
 let currentSock = null;
 let pairingRequested = false;
+let reconnectTimer = null;
 
 async function startBot() {
     if (isShuttingDown) return;
@@ -599,21 +600,28 @@ async function startBot() {
             botConnected = false;
             writeStatus();
             const statusCode = (lastDisconnect?.error instanceof Boom) ? lastDisconnect.error.output?.statusCode : null;
-            if (statusCode !== DisconnectReason.loggedOut) setTimeout(startBot, 5000);
+            if (statusCode !== DisconnectReason.loggedOut && !reconnectTimer) {
+                reconnectTimer = setTimeout(() => {
+                    reconnectTimer = null;
+                    startBot().catch((e) => logger.error({ err: e.message }, 'Gagal membuat ulang koneksi WhatsApp'));
+                }, 5000);
+            }
             else {
                 logger.error('Sesi logout. Hapus folder auth_info_baileys lalu jalankan ulang untuk login lagi.');
                 setTimeout(() => process.exit(78), 500); // 78 = supervisor jangan restart
             }
         } else if (connection === 'open') {
+            if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
             logger.info(`✅ Bot terhubung sebagai ${sock.user?.id}`);
             botConnected = true;
             botNumber = String(sock.user?.id || '').split('@')[0].split(':')[0];
             writeStatus();
 
-            // Beri tahu owner setiap kali koneksi WhatsApp berhasil aktif (termasuk setelah restart).
+            // Satu notifikasi per socket; abaikan event open duplikat dari Baileys.
             const ownerRaw = BOT_CONFIG.owner?.number || process.env.OWNER_NUMBER || '';
             const ownerNumber = String(ownerRaw).replace(/\D/g, '');
-            if (ownerNumber) {
+            if (ownerNumber && !onlineNotificationSent) {
+                onlineNotificationSent = true;
                 try {
                     await sock.sendMessage(`${ownerNumber}@s.whatsapp.net`, {
                         text: `✅ *BOT SUDAH ONLINE*
