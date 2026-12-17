@@ -141,6 +141,18 @@ const hold = (n, c) => db.prepare('SELECT qty, cost FROM trade_hold WHERE user_j
     await T(1, [], t3); assert.match(last(), /PASAR TRADING/); for (const a of trading.ASSETS) assert.ok(last().includes(a.code), a.code);
     await T(1, ['info', 'EMS'], t3); assert.match(last(), /Emas Batangan/); assert.match(last(), /Analis:/); assert.match(last(), /24 jam/);
     await T(1, ['berita'], t3); assert.match(last(), /BERITA PASAR/);
+    // berita merangkum SEMUA aset yang naik maupun turun, lengkap dengan alasan
+    {
+        const txt = last(); let moved = 0;
+        for (const a of trading.ASSETS) {
+            const ch = trading.changeOver ? trading.changeOver(a.code, trading.priceOf(a.code, t3), D, t3) : null;
+            if (ch != null && Math.abs(ch) >= 0.003) { moved++; assert.ok(txt.includes('*' + a.code + '*'), 'berita memuat ' + a.code); }
+        }
+        assert.ok(moved === 0 || /↳/.test(txt), 'ada alasan');
+        if (/NAIK/.test(txt) && /TURUN/.test(txt)) assert.ok(txt.indexOf('NAIK') < txt.indexOf('TURUN'));
+    }
+    await T(1, ['berita', 'BNK'], t3); assert.match(last(), /BERITA .*BNK/); assert.match(last(), /24 jam/);
+    await T(1, ['berita', 'XXX'], t3); assert.match(last(), /tidak ditemukan/);
     await T(1, ['top'], t3); assert.match(last(), /TRADER TERBAIK/);
     await T(1, ['bantuan'], t3); assert.match(last(), /\.trade beli KODE/);
     await trading.cmdPortfolio(sock, mk(6), [], {}, {}, t3); assert.match(last(), /PORTOFOLIO/); assert.match(last(), /BNK/); assert.match(last(), /Dividen/);
