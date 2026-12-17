@@ -120,6 +120,9 @@ const hold = (n, c) => db.prepare('SELECT qty, cost FROM trade_hold WHERE user_j
     await T(4, ['beli', 'EMS', 'all'], t1); await T(4, ['beli', 'TMB', 'all'], t1);
     const total4 = ['KRP', 'EMS', 'TMB'].reduce((s, c) => s + (hold(4, c)?.qty || 0) * trading.priceOf(c, t1), 0);
     assert.ok(total4 <= trading.MAX_PORTFOLIO * 1.3, `total portofolio ≈ batas (batas dihitung dari nilai beli; kenaikan harga akibat order sendiri boleh): ${total4}`);
+    // Paksa nilai portofolio melewati batas baru untuk menguji penolakan pembelian.
+    const capQty = Math.ceil(trading.MAX_PORTFOLIO / trading.priceOf('KRP', t1));
+    db.prepare('INSERT OR REPLACE INTO trade_hold (user_jid, asset, qty, cost) VALUES (?,?,?,?)').run(jid(4), 'KRP', capQty, 1);
     await T(4, ['beli', 'BNK', '100'], t1); assert.match(last(), /Batas total aset/);
     // jual tertolak kalau hasilnya melewati batas saldo (aset utuh)
     give(5, 100_000); db.prepare('INSERT INTO trade_hold (user_jid, asset, qty, cost) VALUES (?,?,?,?)').run(jid(5), 'EMS', 100, 1);
