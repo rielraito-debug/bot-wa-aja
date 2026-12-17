@@ -74,7 +74,7 @@ const seq = (...v) => { let i = 0; return () => v[i++ % v.length]; };
     setBal(6, 5000); setBal(7, 8000);
     await bank.cmdRob(sock, mk(6, target(7)), [], {}, {}, seq(0.9)); assert.match(last(), /ROB GAGAL/);
     assert.ok(bal(6) < 5000 && bal(7) > 8000 && bal(6) + bal(7) === 13000);
-    setBal(8, 600); setBal(9, 500);
+    setBal(8, 5_000); setBal(9, 500);
     await bank.cmdRob(sock, mk(8, target(9)), [], {}, {}); assert.match(last(), /terlalu tipis/);
     // koin di bank tidak ikut dirampok (dompet kosong)
     setBal(10, 100_000); await bank.cmdDeposit(sock, mk(10), ['all']); setBal(11, 5000);
