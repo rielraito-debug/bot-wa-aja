@@ -5,7 +5,7 @@ const path = require('path');
 
 function parseAmount(value) {
     const raw = String(value || '');
-    if (!/^(\\d+|\\d{1,3}([.,]\\d{3})+)$/.test(raw)) return NaN;
+    if (!/^(\d+|\d{1,3}([.,]\d{3})+)$/.test(raw)) return NaN;
     const amount = Number(raw.replace(/[.,]/g, ''));
     return Number.isSafeInteger(amount) && amount > 0 ? amount : NaN;
 }
@@ -26,7 +26,7 @@ try {
     process.exit(1);
 }
 
-const ownerNumber = String(process.env.OWNER_NUMBER || config.owner?.number || '').replace(/\\D/g, '');
+const ownerNumber = String(process.env.OWNER_NUMBER || config.owner?.number || '').replace(/\D/g, '');
 if (!ownerNumber) {
     console.error('Nomor owner belum diatur. Isi OWNER_NUMBER di .env atau owner.number di dashboard/config.json.');
     process.exit(1);
