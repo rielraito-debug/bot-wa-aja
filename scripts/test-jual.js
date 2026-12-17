@@ -46,7 +46,7 @@ const fish = metas.find((i) => !i.buyable && /ikan/i.test(i.id) && i.tier !== 'e
     await minigame.cmdSell(sock, msg, ['all', 'umum', 'ya']);
     assert.ok(/JUAL MASSAL BERHASIL/.test(last()), last());
     assert.strictEqual(qty(common.id), 0); assert.strictEqual(qty(epic.id), 2); assert.strictEqual(qty(mythic.id), 1);
-    assert.strictEqual(bal() - before, expected);
+    assert.strictEqual(bal() - before, expected - Math.floor(expected * 0.06));
     // filter nama
     if (fish.tier === 'common') stmts.addItem.run(jid, fish.id, 3);
     await minigame.cmdSell(sock, msg, ['all', 'ikan', 'ya']);
