@@ -576,6 +576,7 @@ async function startBot() {
     // Dipakai stiker, HD, dan setbanner: unduh media dari pesan sebagai buffer
     sock.downloadMediaMessage = (m) => downloadMediaMessage(m, 'buffer', {}, { logger: pino({ level: 'silent' }), reuploadRequest: sock.updateMediaMessage });
     pairingRequested = false;
+    let onlineNotificationSent = false;
 
     sock.ev.on('connection.update', async (update) => {
         const { connection, lastDisconnect, qr } = update;
