@@ -284,6 +284,7 @@ const mainDone = (async () => {
     for (const c of ['maintenance', 'addgroup', 'removegroup', 'listgroups', 'afklist', 'botstats', 'addsupervisor', 'removesupervisor', 'listsupervisor', 'listcoowner']) {
         assert.ok(has(R.COOWNER, c), `co-owner boleh ${c}`); assert.ok(!has(R.SUPERVISOR, c), `supervisor tidak boleh ${c}`); assert.ok(!has(R.PUBLIC, c));
     }
+    for (const c of ['latihan', 'hasil', 'dungeon', 'inventory', 'jual']) assert.ok(has(R.PUBLIC, c), `member biasa boleh ${c}`);
     for (const c of ['restart', 'backup', 'resetuang', 'resetinv', 'addcoowner', 'removecoowner', 'setlockaction']) assert.ok(!has(R.COOWNER, c), `co-owner TIDAK boleh ${c}`);
 
     // penetapan & peringkat
