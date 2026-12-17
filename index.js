@@ -56,6 +56,7 @@ const quest = require('./lib/quest');
 const bank = require('./lib/bank');
 const robbank = require('./lib/robbank');
 const inflasi = require('./lib/inflasi');
+const trading = require('./lib/trading');
 const pinjaman = require('./lib/pinjaman');
 const trade = require('./lib/trade');
 const gacha = require('./lib/gacha');
@@ -257,6 +258,8 @@ register('tarik', bank.cmdTarik);
 register('rob', bank.cmdRob, { groupOnly: true });
 register('robbank', robbank.cmdRobBank, { groupOnly: true });
 register('inflasi', inflasi.cmdInflasi);
+register('trade', trading.cmdTrade);
+register('portofolio', trading.cmdPortfolio);
 register('jualke', trade.cmdJualKe, { groupOnly: true });
 register('tukar', trade.cmdTukar, { groupOnly: true });
 register('terima', trade.cmdTerima, { groupOnly: true });
@@ -418,7 +421,7 @@ const FEATURE_GATES = {
     pet: 'economy', adopt: 'economy', feed: 'economy', train: 'economy', petjual: 'economy',
     rank: 'economy', level: 'economy', toplevel: 'economy',
     rangkum: 'ai',
-    mines: 'economy', buka: 'economy', cashout: 'economy', quest: 'economy', misi: 'economy', bank: 'economy', deposit: 'economy', tarik: 'economy', rob: 'economy', robbank: 'economy', inflasi: 'economy', gacha: 'economy', pinjam: 'economy', bayar: 'economy', jualke: 'economy', tukar: 'economy', terima: 'economy', tolak: 'economy', batal: 'economy', tawaran: 'economy', pinjaman: 'economy',
+    mines: 'economy', buka: 'economy', cashout: 'economy', quest: 'economy', misi: 'economy', bank: 'economy', deposit: 'economy', tarik: 'economy', rob: 'economy', robbank: 'economy', inflasi: 'economy', trade: 'economy', portofolio: 'economy', gacha: 'economy', pinjam: 'economy', bayar: 'economy', jualke: 'economy', tukar: 'economy', terima: 'economy', tolak: 'economy', batal: 'economy', tawaran: 'economy', pinjaman: 'economy',
     pvp: 'economy', harian: 'economy', mingguan: 'economy', jackpot: 'economy', cerdas: 'economy', tebakkata: 'economy',
     tiktok: 'video', ig: 'video', yt: 'video', ytmp3: 'video',
     afk: 'afk', back: 'afk', afklist: 'afk',
