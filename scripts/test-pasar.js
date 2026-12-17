@@ -39,7 +39,7 @@ const bal = (n) => stmts.getEconomy.get(jid(n)).balance;
     const cm = byTier('common'); give(3, 1_000_000);
     await shop.cmdBuy(sock, m(3), [cm.id, '200']); assert.strictEqual(owned(3, cm.id), 200, 'common tidak dibatasi');
     // dijual lalu boleh beli lagi (batas = jumlah yang dimiliki)
-    const my = byTier('mythic'); await minigame.cmdSell(sock, m(1), [my.id, '1']); assert.strictEqual(owned(1, my.id), 0);
+    const my = byTier('mythic'); give(1, 1_000_000); await minigame.cmdSell(sock, m(1), [my.id, '1']); assert.strictEqual(owned(1, my.id), 0);
     give(1, MAX_BALANCE); await shop.cmdBuy(sock, m(1), [my.id, '1']); assert.strictEqual(owned(1, my.id), 1);
 
     // harga pasar: berubah tiap hari, tetap dalam rentang wajar, tidak melebihi batas saldo
@@ -109,5 +109,25 @@ const bal = (n) => stmts.getEconomy.get(jid(n)).balance;
     stmts.addItem.run(jid(8), fishId, 30); await minigame.cmdSell(sock, m(8), ['all', 'ikan', 'ya']);
     assert.ok(/JUAL MASSAL BERHASIL/.test(last()), last());
     assert.ok(pasar.marketPrice(fishId, fishBase, Date.now()) < pBefore, 'setelah dijual banyak, harga tetap tertekan');
+
+    // ---- nilai inventory tanpa batas atas ----
+    {
+        const inflasi = require('../lib/inflasi'); const mythic = byTier('mythic'); const tt = Date.now();
+        inflasi._force(3);
+        const raw = pasar.priceRaw(mythic, tt);
+        assert.ok(raw > MAX_BALANCE, `harga pasar mitos tidak dipotong batas saldo (${raw})`);
+        assert.strictEqual(pasar.price(mythic, tt), MAX_BALANCE, 'harga beli di shop tetap dibatasi supaya bisa dibeli');
+        assert.ok(Math.abs(items.getItemMeta(mythic.id).value - raw) <= raw * 0.01, 'nilai inventory = harga pasar, bukan harga dasar');
+        assert.strictEqual(items.getItemMeta(mythic.id).base, mythic.price);
+        // harga jual melebihi ruang saldo ditolak (tidak hangus diam-diam), item tetap utuh
+        stmts.addItem.run(jid(9), mythic.id, 1); give(9, 0);
+        await minigame.cmdSell(sock, m(9), [mythic.id, '1']);
+        assert.ok(/melebihi batas/.test(last()) && owned(9, mythic.id) === 1 && bal(9) === 0, last());
+        inflasi._force(1);
+        // naik di bawah batas: nilai & harga jual ikut naik tanpa terpotong
+        const my2 = byTier('epic'); inflasi._force(2.5);
+        assert.ok(items.getItemMeta(my2.id).value > my2.price * 2, 'nilai epik ikut naik tinggi');
+        inflasi._force(1);
+    }
     console.log('✅ Semua tes pasar lolos');
 })().catch((e) => { console.error('❌ pasar', e); process.exit(1); });
