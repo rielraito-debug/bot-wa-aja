@@ -528,12 +528,14 @@ async function handleMessage(sock, msg) {
     const JUDI_COMMANDS = new Set(['slot', 'koin', 'dadu', 'suit', 'blackjack', 'hit', 'stand', 'tebakangka', 'angka', 'mines', 'buka', 'cashout']);
     const isMiniGame = MINI_GAME_COMMANDS.has(cmd);
     const isJudi = JUDI_COMMANDS.has(cmd);
-    // Pisahkan jeda sesi singkat tiap aktivitas agar mancing, nanem, dan tambang
-    // tidak saling mengunci. Cooldown panjang tiap pekerjaan tetap terpisah.
+    // Blackjack dan Mines memiliki cooldown awal masing-masing. Aksi dalam
+    // permainan aktif (hit/stand/buka/cashout) tidak terkena cooldown sesi.
     const isGatheringGame = ['mancing', 'nanem', 'tambang'].includes(cmd);
-    const rateKey = isJudi ? 'judi-session' : isGatheringGame ? `minigame-session:${cmd}` : isMiniGame ? 'minigame-session' : cmd;
-    const rateMs = isJudi ? 50_000 : isMiniGame ? 30_000 : defaultCooldownMs;
-    const rateResult = rateLimit.check(senderNorm, rateKey, rateMs);
+    const judiStartKey = cmd === 'blackjack' ? 'judi-session:blackjack'
+        : cmd === 'mines' ? 'judi-session:mines' : null;
+    const rateKey = judiStartKey || (isGatheringGame ? `minigame-session:${cmd}` : isMiniGame ? 'minigame-session' : cmd);
+    const rateMs = judiStartKey ? 50_000 : isMiniGame ? 30_000 : defaultCooldownMs;
+    const rateResult = judiStartKey ? rateLimit.check(senderNorm, rateKey, rateMs) : { allowed: true, remainingMs: 0 };
     if (!rateResult.allowed) {
         const sisaDetik = Math.max(1, Math.ceil(rateResult.remainingMs / 1000));
         const labelCooldown = isJudi ? 'sesi judi' : isMiniGame ? 'mini game' : 'command';
