@@ -27,7 +27,8 @@
     "test:trading": "node scripts/test-trading.js",
     "test:trade": "node scripts/test-trade.js",
     "test:jual": "node scripts/test-jual.js",
-    "test:tools": "node scripts/test-tools.js"
+    "test:tools": "node scripts/test-tools.js",
+    "saldo:owner": "node scripts/add-owner-balance.js"
   },
   "dependencies": {
     "@google/generative-ai": "^0.21.0",
