@@ -51,19 +51,24 @@ const mk = (n) => ({ key: { remoteJid: '1@g.us', participant: jid(n) }, message:
     // nilai item game & harga peti gacha ikut inflasi
     const fish = items.allItemMetas().find((i) => i.id === 'ikan_lele');
     inflasi._force(1); const f1 = items.getItemMeta('ikan_lele').value; inflasi._force(2); const f2 = items.getItemMeta('ikan_lele').value;
-    assert.strictEqual(f2, f1 * 2, 'nilai ikan ×2 saat indeks 2');
-    assert.strictEqual(f1, require('../lib/minigame').GAMES.mancing.items[0].value, 'indeks 1 = nilai dasar');
+    near(f2 / f1, 2, 0.01, 'nilai ikan ×2 saat indeks 2');
+    assert.strictEqual(items.getItemMeta('ikan_lele').base, require('../lib/minigame').GAMES.mancing.items[0].value, 'nilai dasar tersimpan');
     assert.strictEqual(items.getItemMeta('ikan_lele').tier, items.tierForValue(require('../lib/minigame').GAMES.mancing.items[0].value), 'tier tidak berubah karena inflasi');
     // gacha: harga peti & hadiah naik bersama → RTP tetap
     for (const [k, c] of Object.entries(items.CRATES)) {
-        const rtp = (lvl) => { inflasi._force(lvl); return c.drops.reduce((s, d) => s + inflasi.scale(d.value) * d.weight, 0) / c.drops.reduce((s, d) => s + d.weight, 0) / inflasi.scale(c.price); };
-        const a = rtp(1), b = rtp(2), c3 = rtp(1.37);
-        assert.ok(Math.abs(a - b) < 0.01 && Math.abs(a - c3) < 0.01, `${k} RTP berubah karena inflasi: ${a} ${b} ${c3}`);
+        const w = c.drops.reduce((s, d) => s + d.weight, 0), baseRtp = c.drops.reduce((s, d) => s + d.value * d.weight, 0) / w / c.price;
+        for (const lvl of [1, 2, 1.37]) {
+            inflasi._force(lvl);
+            const rtp = c.drops.reduce((s, d) => s + items.getItemMeta(d.id).value * d.weight, 0) / w / gacha.cratePrice(c);
+            assert.ok(Math.abs(rtp - baseRtp) < 0.02, `${k} RTP berubah (indeks ${lvl}): ${rtp} vs ${baseRtp}`);
+        }
     }
     inflasi._force(2);
     economy.addBalance(jid(1), 5_000_000); db.prepare('UPDATE economy SET balance=1000000 WHERE user_jid=?').run(jid(1));
-    await gacha.cmdGacha(sock, mk(1), ['bronze'], {}, {}, () => 0); // inflasi 2× → peti perunggu 2.000
-    assert.strictEqual(stmts.getEconomy.get(jid(1)).balance, 1_000_000 - items.CRATES.bronze.price * 2, 'harga peti ikut indeks');
+    const cp = gacha.cratePrice(items.CRATES.bronze);
+    await gacha.cmdGacha(sock, mk(1), ['bronze'], {}, {}, () => 0);
+    near(1_000_000 - stmts.getEconomy.get(jid(1)).balance, cp, Math.max(5, cp * 0.005), 'harga peti ikut indeks');
+    assert.ok(cp > items.CRATES.bronze.price * 1.5, `peti perunggu naik saat indeks 2: ${cp}`);
     inflasi._force(null);
 
     // satu orang super kaya tidak menggeser harga (maks 5× median)

@@ -83,5 +83,31 @@ const bal = (n) => stmts.getEconomy.get(jid(n)).balance;
     const aid = db.prepare('SELECT id FROM auctions ORDER BY id DESC LIMIT 1').get().id;
     await auction.cmdBid(sock, m(6), [String(aid), '2000']);
     assert.ok(/maksimal boleh dimiliki/.test(last()), last());
+
+    // ---- pasar item non-shop (inventory): suplai & permintaan ----
+    pasar.refreshSupply();
+    const fishId = 'ikan_lele', fishBase = items.getItemMeta(fishId).base, tn = Date.now() + 40 * 86400_000;
+    const sup0 = pasar.supplyFactor(fishId, items.tierForValue(fishBase), tn);
+    for (let i = 20; i < 40; i++) stmts.addItem.run(jid(i), fishId, 500); // 10.000 ikan lele beredar
+    pasar.refreshSupply();
+    const sup1 = pasar.supplyFactor(fishId, items.tierForValue(fishBase), tn);
+    assert.ok(sup1 < sup0, `banyak yang menyimpan → harga turun (${sup0} → ${sup1})`);
+    assert.ok(sup1 >= 0.6 && sup0 <= 1.2, 'faktor suplai dibatasi 0,6–1,2');
+    assert.ok(pasar.marketPrice(fishId, fishBase, tn) < Math.round(fishBase * 1.3), 'harga tidak liar');
+    // item yang sama tapi sedikit yang punya → relatif lebih mahal dari yang banyak beredar
+    const rareId = 'gc_telur_naga', rareBase = items.getItemMeta(rareId).base;
+    assert.ok(pasar.supplyFactor(rareId, items.tierForValue(rareBase), tn) > sup1, 'item langka/sedikit beredar lebih mahal');
+    // menjual banyak menurunkan harga item itu; inventory menampilkan tren
+    stmts.addItem.run(jid(8), fishId, 40); const pBefore = pasar.marketPrice(fishId, fishBase, Date.now());
+    await minigame.cmdSell(sock, m(8), [fishId, '40']);
+    assert.ok(/Harga jual pasar/.test(last()), 'pesan jual menampilkan harga pasar');
+    assert.ok(pasar.marketPrice(fishId, fishBase, Date.now()) < pBefore, 'dijual banyak → harga turun');
+    stmts.addItem.run(jid(8), fishId, 1); await minigame.cmdInventory(sock, m(8), []);
+    assert.ok(/[▲▼▬]/.test(last()) && /Panah = tren harga/.test(last()), 'inventory menampilkan tren harga');
+    // jual massal juga menekan harga
+    const pB2 = pasar.marketPrice(fishId, fishBase, Date.now());
+    stmts.addItem.run(jid(8), fishId, 30); await minigame.cmdSell(sock, m(8), ['all', 'ikan', 'ya']);
+    assert.ok(/JUAL MASSAL BERHASIL/.test(last()), last());
+    assert.ok(pasar.marketPrice(fishId, fishBase, Date.now()) < pBefore, 'setelah dijual banyak, harga tetap tertekan');
     console.log('✅ Semua tes pasar lolos');
 })().catch((e) => { console.error('❌ pasar', e); process.exit(1); });

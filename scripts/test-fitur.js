@@ -85,13 +85,16 @@ const seq = (...v) => { let i = 0; return () => v[i++ % v.length]; };
     setBal(12, 500); await gacha.cmdGacha(sock, mk(12), ['bronze'], {}, {}); assert.match(last(), /Saldo tidak cukup/);
     assert.strictEqual(bal(12), 500);
     setBal(12, 50_000);
+    const around = (a, b, msg) => assert.ok(Math.abs(a - b) <= Math.max(5, b * 0.005), `${msg}: ${a} vs ${b}`); // harga peti ikut pasar (realtime)
+    const cost5 = gacha.cratePrice(items.CRATES.bronze) * 5;
     await gacha.cmdGacha(sock, mk(12), ['bronze', '5'], {}, {}, seq(0.0)); // selalu hadiah pertama (Rongsokan)
-    assert.strictEqual(bal(12), 37_500); assert.strictEqual(stmts.getItem.get(jid(12), 'gc_rongsok').quantity, 5);
+    around(50_000 - bal(12), cost5, 'biaya 5 peti perunggu'); assert.strictEqual(stmts.getItem.get(jid(12), 'gc_rongsok').quantity, 5);
     assert.ok(items.getItemMeta('gc_rongsok')); assert.match(last(), /Rongsokan/);
     await gacha.cmdGacha(sock, mk(12), ['bronze', '99'], {}, {}); assert.match(last(), /1–10/);
     setBal(12, 150_000);
+    const costG = gacha.cratePrice(items.CRATES.gold);
     await gacha.cmdGacha(sock, mk(12), ['gold'], {}, {}, seq(0.999)); // hadiah terakhir = jackpot
-    assert.match(last(), /JACKPOT/); assert.strictEqual(bal(12), 70_000);
+    assert.match(last(), /JACKPOT/); around(150_000 - bal(12), costG, 'biaya peti emas');
     for (const [k, c] of Object.entries(items.CRATES)) {
         const w = c.drops.reduce((s, d) => s + d.weight, 0);
         const rtp = c.drops.reduce((s, d) => s + d.value * d.weight, 0) / w / c.price;
