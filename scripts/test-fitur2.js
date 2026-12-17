@@ -161,7 +161,7 @@ const mainDone = (async () => {
     assert.ok(/zimbabwe/i.test(seenPrompt) && /Zimbabwe/.test(last()) && /dibuat AI/.test(last()), last());
     assert.ok(kuis.hasGame(G));
     assert.strictEqual(await kuis.checkAnswer(sock, grpMsg(80), 'banana'), true);
-    assert.strictEqual(bal(80), 100, 'hadiah soal AI 100');
+    assert.strictEqual(bal(80), 300, 'hadiah soal AI 300');
     await kuis.cmdCerdas(sock, grpMsg(80), ['ai', 'zimbabwe'], {}, aiCfg, () => 0.1, fakeAi);
     assert.ok(/Jangan ulang soal ini/.test(seenPrompt), 'soal sebelumnya dikirim agar tidak berulang');
     await kuis.cmdNyerah(sock, grpMsg(80));
