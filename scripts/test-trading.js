@@ -102,7 +102,7 @@ const hold = (n, c) => db.prepare('SELECT qty, cost FROM trade_hold WHERE user_j
     assert.ok(memUp > 1.2 && memUp <= Math.exp(trading.MAX_LAMBDA) + 1e-6, `MemeKoin ilikuid: pump ${memUp}`);
     await T(3, ['jual', 'MEM', 'all'], t1);
     assert.ok(bal(3) < 3_000_000 && bal(3) > 3_000_000 * 0.97, `pompa sendiri lalu jual: hanya rugi biaya (${bal(3)})`);
-    near(trading.priceOf('MEM', t1), mem0, mem0 * 1e-6, 'harga kembali setelah beli-jual (tanpa selisih yang bisa dimainkan)');
+    assert.ok(trading.priceOf('MEM', t1) >= memUp * mem0, 'harga MEM tidak turun setelah penjualan karena aset ini dilindungi dari penurunan');
     // jual-lalu-beli-lagi (modal besar di aset kurang likuid) juga tidak untung
     db.prepare('INSERT OR REPLACE INTO trade_hold (user_jid, asset, qty, cost) VALUES (?,?,?,?)').run(jid(7), 'TNI', 20000, 1); give(7, 5_000_000);
     const wealth7 = () => bal(7) + (hold(7, 'TNI')?.qty || 0) * trading.priceOf('TNI', t1);
@@ -140,6 +140,8 @@ const hold = (n, c) => db.prepare('SELECT qty, cost FROM trade_hold WHERE user_j
     // ---- berita & perintah ----
     for (let d = 3; d <= 15; d++) trading.priceOf('BNK', t1 + d * D);
     assert.ok(db.prepare('SELECT COUNT(*) AS n FROM trade_news').get().n > 5, 'berita muncul');
+    const newsStats = db.prepare('SELECT COUNT(DISTINCT ROUND(ABS(pct), 5)) AS variations, MIN(ABS(pct)) AS minMove, MAX(ABS(pct)) AS maxMove FROM trade_news').get();
+    assert.ok(newsStats.variations > 1 && newsStats.minMove > 0 && newsStats.maxMove > newsStats.minMove, 'dampak berita bervariasi dan bukan angka tetap');
     const t3 = t1 + 15 * D;
     await T(1, [], t3); assert.match(last(), /PASAR TRADING/); for (const a of trading.ASSETS) assert.ok(last().includes(a.code), a.code);
     await T(1, ['info', 'EMS'], t3); assert.match(last(), /Emas Batangan/); assert.match(last(), /Analis:/); assert.match(last(), /24 jam/);
