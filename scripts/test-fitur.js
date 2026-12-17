@@ -101,7 +101,7 @@ const seq = (...v) => { let i = 0; return () => v[i++ % v.length]; };
     // ---- key card & .robbank ----
     const gold = items.CRATES.gold.drops;
     const kc = gold.find((d) => d.id === 'gc_keycard'), hn = gold.find((d) => d.id === 'gc_hati_naga');
-    assert.ok(kc && hn && kc.weight === hn.weight, 'Key Card harus punya peluang sama dengan Hati Naga');
+    assert.ok(kc && hn && kc.weight > 0 && hn.weight > 0 && kc.weight < hn.weight, 'Key Card harus lebih langka daripada Hati Naga');
     assert.strictEqual(gold.reduce((s, d) => s + d.weight, 0), 100);
     assert.ok(items.getItemMeta('gc_keycard'));
     const RB = (n, r, t) => robbank.cmdRobBank(sock, mk(n), [], {}, {}, r, t);
