@@ -36,6 +36,19 @@ assert(bal() >= 25 && player().total_kills === 1 && player().kills === 1);
 assert(stmts.getItem.get(jid, 'taring_goblin').quantity >= 1, 'drop masuk inventory');
 assert.strictEqual(dg.huntTx(jid, Date.now(), () => 0).status, 'cooldown');
 
+// 2b. cooldown dungeon 30 menit dan bonus drop Rare berdasarkan zona
+assert.strictEqual(dg.COOLDOWN_MS, 30 * 60 * 1000);
+const rareBossDrop = dg.ZONES[0].boss.drops.find((x) => x.id === 'permata_goblin');
+assert.strictEqual(dg.dropChance(rareBossDrop, 1), Math.min(1, rareBossDrop.chance * 1.2));
+assert.strictEqual(dg.dropChance(rareBossDrop, 3), Math.min(1, rareBossDrop.chance * 1.2));
+assert.strictEqual(dg.dropChance(rareBossDrop, 4), Math.min(1, rareBossDrop.chance * 1.1));
+assert.strictEqual(dg.dropChance(rareBossDrop, 5), Math.min(1, rareBossDrop.chance * 1.1));
+const rareMonsterDrop = dg.ZONES[1].monsters[0].drops.find((x) => x.id === 'kapak_orc');
+assert.strictEqual(dg.dropChance(rareMonsterDrop, 2), Math.min(1, rareMonsterDrop.chance * 1.2));
+const nonRareDrop = dg.ZONES[0].monsters[0].drops[0];
+assert.strictEqual(dg.dropChance(nonRareDrop, 1), nonRareDrop.chance);
+assert.strictEqual(dg.dropChance(nonRareDrop, 5), nonRareDrop.chance);
+
 // 3. bos ditolak sebelum 5 kemenangan, tidak memakai cooldown
 stmts.delCooldown.run(jid, 'dungeon');
 assert.strictEqual(dg.huntTx(jid, Date.now(), () => 0, true).status, 'noboss');
