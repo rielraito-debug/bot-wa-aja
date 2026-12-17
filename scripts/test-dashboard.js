@@ -187,7 +187,7 @@ const upload = async (type, buf, mime, name) => {
         const h = (await call('GET', '/api/health')).json;
         assert.equal(h.level, 'normal'); assert.ok(Array.isArray(h.history)); assert.equal(h.thresholds.critical, 450);
         const base0 = { connected: true, startedAt: Date.now(), heapUsed: 1, heapTotal: 2, external: 0, pid: 1, updatedAt: Date.now() };
-        for (const [rss, lv] of [[260, 'soft'], [310, 'medium'], [360, 'critical']]) {
+        for (const [rss, lv] of [[310, 'soft'], [400, 'medium'], [460, 'critical']]) {
             fs.writeFileSync(env.BOT_STATUS_PATH, JSON.stringify({ ...base0, rss }));
             assert.equal((await call('GET', '/api/health')).json.level, lv);
         }
