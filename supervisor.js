@@ -11,7 +11,7 @@ function launch() {
         child.on('exit', (code) => {
             if (stopping || code === 78) process.exit(code || 0); // dimatikan manual / sesi logout
             const uptime = Date.now() - lastStartAt;
-            if (uptime > 60_000) consecutiveFailures = 0; else consecutiveFailures++;
+            if (uptime > 10 * 60_000) consecutiveFailures = 0; else consecutiveFailures++;
             console.log(`[Supervisor] Bot restart #${++restarts}`);
             launch();
         });
