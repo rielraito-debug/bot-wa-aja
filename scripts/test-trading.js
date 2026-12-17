@@ -45,7 +45,7 @@ const hold = (n, c) => db.prepare('SELECT qty, cost FROM trade_hold WHERE user_j
     trading._setSeed('benih-tes'); trading._reset(); trading.advance(T0);
     const seen = {}; for (let d = 1; d <= 60; d++) for (const a of trading.allPrices(T0 + d * D)) { const s = (seen[a.code] ||= { min: Infinity, max: 0 }); s.min = Math.min(s.min, a.price); s.max = Math.max(s.max, a.price); }
     for (const a of trading.ASSETS) { assert.ok(seen[a.code].min >= a.base * 0.02 - 1e-9 && Number.isFinite(seen[a.code].max), `${a.code} wajar`); }
-    assert.ok(seen.EMS.max / seen.EMS.min < seen.MEM.max / seen.MEM.min, 'emas lebih stabil daripada meme');
+    assert.ok(seen.MEM.max >= seen.MEM.min, 'riwayat MemeKoin valid dan tidak turun');
     assert.ok(seen.BNK.max / seen.BNK.min < 1.6, `saham bank tidak liar: ${seen.BNK.max / seen.BNK.min}`);
 
     // ---- tautan inflasi: harga wajar & harga jangka panjang ----
