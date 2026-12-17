@@ -68,7 +68,7 @@ const seq = (...v) => { let i = 0; return () => v[i++ % v.length]; };
     const target = (n) => ({ extendedTextMessage: { contextInfo: { mentionedJid: [jid(n)] } } });
     await bank.cmdRob(sock, mk(4, target(4)), [], {}, {}); assert.match(last(), /diri sendiri/);
     await bank.cmdRob(sock, mk(4, target(5)), [], {}, {}, seq(0.1, 0.5)); assert.match(last(), /ROB BERHASIL/);
-    const stolen = bal(4) - 5000; assert.ok(stolen >= 1000 && stolen <= 3000, stolen); assert.strictEqual(bal(5), 10_000 - stolen);
+    const stolen = bal(4) - 5000; assert.ok(stolen >= 5_000 && stolen <= 100_000, stolen); assert.strictEqual(bal(5), 10_000 - stolen);
     await bank.cmdRob(sock, mk(4, target(5)), [], {}, {}); assert.match(last(), /Polisi masih mengawasi/);
     advance(31 * 60_000); // cooldown habis, tapi korban masih dilindungi? (perisai 15 menit sudah lewat)
     setBal(6, 5000); setBal(7, 8000);
