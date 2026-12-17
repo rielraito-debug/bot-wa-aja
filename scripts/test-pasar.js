@@ -9,6 +9,7 @@ const items = require('../lib/items');
 const shop = require('../lib/shop');
 const minigame = require('../lib/minigame');
 const auction = require('../lib/auction');
+require('../lib/inflasi')._force(1); // tes ini menguji batas & gelombang harga; inflasi diuji terpisah di test-inflasi.js
 
 const out = []; const sock = { sendMessage: async (to, c) => { out.push(c.text); } };
 const last = () => out[out.length - 1];
@@ -53,7 +54,8 @@ const bal = (n) => stmts.getEconomy.get(jid(n)).balance;
         }
     }
     assert.ok(prices.size > 5, 'harga berubah dari hari ke hari');
-    assert.strictEqual(pasar.price(cm, base), pasar.price(cm, base + 3600_000), 'harga konsisten dalam satu hari');
+    assert.notStrictEqual(pasar.price(items.SHOP_ITEMS.find((i) => i.tier === 'epic'), base), pasar.price(items.SHOP_ITEMS.find((i) => i.tier === 'epic'), base + 3600_000), 'harga bergerak dalam hitungan jam (realtime)');
+    { const e = items.SHOP_ITEMS.find((i) => i.tier === 'epic'); let maxStep = 0; for (let m = 0; m < 600; m += 1) maxStep = Math.max(maxStep, Math.abs(pasar.price(e, base + (m + 1) * 60_000) / pasar.price(e, base + m * 60_000) - 1)); assert.ok(maxStep < 0.01, `harga bergerak halus (loncatan maks per menit ${maxStep})`); }
     // permintaan: banyak dibeli → harga naik, memudar seiring waktu
     const t0 = base + 5 * 86400_000, it0 = byTier('rare');
     const p0 = pasar.price(it0, t0);

@@ -13,7 +13,7 @@
     "test:db": "node scripts/test-db.js",
     "test:dashboard": "node scripts/test-dashboard.js",
     "check:commands": "node scripts/check-commands.js",
-    "test": "npm run check:commands && npm run test:dungeon && npm run test:dashboard && npm run test:judi && npm run test:fitur && npm run test:batas && npm run test:audit && npm run test:fitur2 && npm run test:lid && npm run test:antisw && npm run test:pasar && npm run test:trade && npm run test:jual && npm run test:tools",
+    "test": "npm run check:commands && npm run test:dungeon && npm run test:dashboard && npm run test:judi && npm run test:fitur && npm run test:batas && npm run test:audit && npm run test:fitur2 && npm run test:lid && npm run test:antisw && npm run test:pasar && npm run test:inflasi && npm run test:trade && npm run test:jual && npm run test:tools",
     "test:dungeon": "node scripts/test-dungeon.js",
     "test:judi": "node scripts/test-judi.js",
     "test:lid": "node scripts/test-lid.js",
@@ -23,6 +23,7 @@
     "test:audit": "node scripts/test-audit.js",
     "test:fitur2": "node scripts/test-fitur2.js",
     "test:pasar": "node scripts/test-pasar.js",
+    "test:inflasi": "node scripts/test-inflasi.js",
     "test:trade": "node scripts/test-trade.js",
     "test:jual": "node scripts/test-jual.js",
     "test:tools": "node scripts/test-tools.js"
