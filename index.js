@@ -259,6 +259,7 @@ register('rob', bank.cmdRob, { groupOnly: true });
 register('robbank', robbank.cmdRobBank, { groupOnly: true });
 register('inflasi', inflasi.cmdInflasi);
 register('trade', trading.cmdTrade);
+register('settrade', trading.cmdSetTradePrice, { ownerOnly: true });
 register('portofolio', trading.cmdPortfolio);
 register('jualke', trade.cmdJualKe, { groupOnly: true });
 register('tukar', trade.cmdTukar, { groupOnly: true });
