@@ -20,6 +20,9 @@ const near = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, `${msg}: ${a}
 const H = 3600_000, D = 24 * H;
 const T0 = Date.UTC(2030, 0, 1, 12, 0);
 const A = (c) => trading.ASSETS.find((a) => a.code === c);
+assert.strictEqual(trading.MAX_PORTFOLIO, 1_000_000_000, 'batas portofolio trading Rp1 miliar');
+assert.strictEqual(MAX_BALANCE, 1_000_000_000, 'batas saldo Rp1 miliar');
+for (const code of ['CBP', 'ASII', 'BBCA', 'BBRI', 'BMRI', 'BBNI', 'ADRO', 'CSN']) assert.ok(A(code)?.type === 'saham', `${code} terdaftar sebagai saham`);
 const hold = (n, c) => db.prepare('SELECT qty, cost FROM trade_hold WHERE user_jid=? AND asset=?').get(jid(n), c);
 
 (async () => {
