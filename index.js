@@ -449,7 +449,7 @@ async function handleMessage(sock, msg) {
     const prefix = BOT_CONFIG.bot?.prefix || '.';
     const roleDebug = roles.getRole(senderNorm, BOT_CONFIG);
     const parsedCommand = text.startsWith(prefix) ? (text.slice(prefix.length).trim().split(/\s+/)[0] || '').toLowerCase() : '-';
-    logger.info({
+    logger.debug({
         chat: from,
         sender: sender,
         senderNorm,
@@ -703,7 +703,7 @@ Bot berhasil terhubung kembali setelah restart.
 
     sock.ev.on('creds.update', saveCreds);
     sock.ev.on('messages.upsert', async ({ messages, type }) => {
-        logger.info({
+        logger.debug({
             type,
             count: Array.isArray(messages) ? messages.length : 0,
             items: (messages || []).slice(0, 10).map((msg) => ({
