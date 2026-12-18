@@ -589,6 +589,8 @@ let reconnectTimer = null;
 
 async function startBot() {
     if (isShuttingDown) return;
+    // Batas waktu untuk menghindari pemrosesan ulang pesan lama saat sinkronisasi append.
+    const socketStartedAt = Math.floor(Date.now() / 1000);
     const { state, saveCreds } = await useMultiFileAuthState(process.env.SESSION_DIR || 'auth_info_baileys');
     const { version } = await fetchLatestBaileysVersion();
 
@@ -683,11 +685,24 @@ Bot berhasil terhubung kembali setelah restart.
                 messageKeys: Object.keys(msg?.message || {})
             }))
         }, '[UPSERT] event pesan WhatsApp diterima');
-        if (type !== 'notify') {
-            logger.debug({ type }, '[UPSERT] event diabaikan karena bukan notify');
+        // Pada koneksi ini, pesan baru dapat datang sebagai "append" (terutama JID @lid).
+        // Terima notify dan append, tetapi abaikan append lama hasil sinkronisasi riwayat.
+        if (type !== 'notify' && type !== 'append') {
+            logger.debug({ type }, '[UPSERT] event diabaikan: tipe tidak didukung');
             return;
         }
-        for (const msg of messages) {
+        for (const msg of messages || []) {
+            if (type === 'append') {
+                const rawTimestamp = msg?.messageTimestamp;
+                const messageTimestamp = Number(rawTimestamp?.toNumber?.() ?? rawTimestamp);
+                if (!Number.isFinite(messageTimestamp) || messageTimestamp < socketStartedAt - 5) {
+                    logger.debug({
+                        chat: msg?.key?.remoteJid,
+                        timestamp: Number.isFinite(messageTimestamp) ? messageTimestamp : null
+                    }, '[UPSERT] append lama dilewati');
+                    continue;
+                }
+            }
             if (await guard.onRevoke(sock, msg).catch((e) => { logger.error({ err: e.message }, 'antidelete'); return true; })) {
                 logger.debug({ chat: msg?.key?.remoteJid }, '[MESSAGE] dilewati oleh pemeriksaan antidelete');
                 continue;
