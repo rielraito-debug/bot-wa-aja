@@ -49,12 +49,27 @@ const bal = (n) => stmts.getEconomy.get(jid(n)).balance;
         const t = base + d * 86400_000;
         for (const it of items.SHOP_ITEMS) {
             const p = pasar.price(it, t);
-            const cryptoFactor = pasar.cryptoShopMultiplier(t) / 10;
-            assert.ok(p >= it.price * 0.8 * 10 * cryptoFactor && p <= Math.min(Math.floor(MAX_BALANCE / 1.06), it.price * 1.2 * 10 * cryptoFactor), `${it.id} hari ${d}: ${p}`);
+            assert.ok(p >= Math.min(pasar.SHOP_PRICE_CAP, it.price * 0.8) && p <= Math.min(pasar.SHOP_PRICE_CAP, Math.floor(MAX_BALANCE / 1.06), it.price * 1.2), `${it.id} hari ${d}: ${p}`);
             if (it.id === cm.id) prices.add(p);
         }
     }
     assert.ok(prices.size > 5, 'harga berubah dari hari ke hari');
+    // batas harga shop 100 juta: tetap berlaku walau inflasi di level tertinggi, dan beli/jual/nilai inventory memakai batas yang sama
+    assert.strictEqual(pasar.SHOP_PRICE_CAP, 100_000_000, 'batas harga item shop 100 juta');
+    {
+        const infl = require('../lib/inflasi'); infl._force(infl.MAX_LEVEL);
+        for (let d = 0; d < 30; d++) {
+            const t = base + d * 86400_000;
+            for (const it of items.SHOP_ITEMS) {
+                assert.ok(pasar.price(it, t) <= pasar.SHOP_PRICE_CAP, `${it.id} beli ≤ 100jt (hari ${d}): ${pasar.price(it, t)}`);
+                assert.ok(pasar.priceRaw(it, t) <= pasar.SHOP_PRICE_CAP, `${it.id} nilai pasar ≤ 100jt`);
+                assert.ok(pasar.sellPrice(it, t) <= pasar.SHOP_PRICE_CAP * pasar.SELL_RATIO, `${it.id} jual ≤ 80jt`);
+            }
+        }
+        const myth = items.SHOP_ITEMS.find((i) => i.tier === 'mythic');
+        assert.strictEqual(pasar.price(myth, base), pasar.SHOP_PRICE_CAP, 'item mitos saat inflasi tertinggi menempel di batas 100jt, tidak lebih');
+        infl._force(1);
+    }
     assert.notStrictEqual(pasar.price(items.SHOP_ITEMS.find((i) => i.tier === 'epic'), base), pasar.price(items.SHOP_ITEMS.find((i) => i.tier === 'epic'), base + 3600_000), 'harga bergerak dalam hitungan jam (realtime)');
     { const e = items.SHOP_ITEMS.find((i) => i.tier === 'epic'); let maxStep = 0; for (let m = 0; m < 600; m += 1) maxStep = Math.max(maxStep, Math.abs(pasar.price(e, base + (m + 1) * 60_000) / pasar.price(e, base + m * 60_000) - 1)); assert.ok(maxStep < 0.01, `harga bergerak halus (loncatan maks per menit ${maxStep})`); }
     // permintaan: banyak dibeli → harga naik, memudar seiring waktu
@@ -111,19 +126,21 @@ const bal = (n) => stmts.getEconomy.get(jid(n)).balance;
     assert.ok(/JUAL MASSAL BERHASIL/.test(last()), last());
     assert.ok(pasar.marketPrice(fishId, fishBase, Date.now()) < pBefore, 'setelah dijual banyak, harga tetap tertekan');
 
-    // ---- nilai inventory tanpa batas atas ----
+    // ---- nilai inventory & harga jual juga dibatasi 100jt (sama dengan harga beli, supaya tidak ada celah beli murah-jual mahal) ----
     {
         const inflasi = require('../lib/inflasi'); const mythic = byTier('mythic'); const tt = Date.now();
         inflasi._force(3);
         const raw = pasar.priceRaw(mythic, tt);
-        assert.ok(raw > MAX_BALANCE, `harga pasar mitos tidak dipotong batas saldo (${raw})`);
-        assert.strictEqual(pasar.price(mythic, tt), Math.floor(MAX_BALANCE / 1.06), 'harga beli shop menyisakan ruang pajak 6%');
-        assert.ok(Math.abs(items.getItemMeta(mythic.id).value - raw) <= raw * 0.01, 'nilai inventory = harga pasar, bukan harga dasar');
+        assert.strictEqual(raw, pasar.SHOP_PRICE_CAP, `harga pasar mitos dipotong di 100jt (${raw})`);
+        assert.strictEqual(pasar.price(mythic, tt), pasar.SHOP_PRICE_CAP, 'harga beli shop = batas 100jt');
+        assert.strictEqual(items.getItemMeta(mythic.id).value, raw, 'nilai inventory = harga pasar yang sudah dibatasi');
         assert.strictEqual(items.getItemMeta(mythic.id).base, mythic.price);
+        // beli lalu jual di inflasi tertinggi tetap rugi (tidak bisa cetak uang lewat selisih harga)
+        assert.ok(pasar.sellPrice(mythic, tt) < pasar.price(mythic, tt), 'jual < beli di batas atas');
         // harga jual melebihi ruang saldo ditolak (tidak hangus diam-diam), item tetap utuh
-        stmts.addItem.run(jid(9), mythic.id, 1); give(9, 0);
+        stmts.addItem.run(jid(9), mythic.id, 1); give(9, MAX_BALANCE - 1000);
         await minigame.cmdSell(sock, m(9), [mythic.id, '1']);
-        assert.ok(/melebihi batas/.test(last()) && owned(9, mythic.id) === 1 && bal(9) === 0, last());
+        assert.ok(/melebihi batas/.test(last()) && owned(9, mythic.id) === 1 && bal(9) === MAX_BALANCE - 1000, last());
         inflasi._force(1);
         // naik di bawah batas: nilai & harga jual ikut naik tanpa terpotong
         const my2 = byTier('epic'); inflasi._force(2.5);

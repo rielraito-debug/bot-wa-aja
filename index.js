@@ -260,6 +260,8 @@ register('robbank', robbank.cmdRobBank, { groupOnly: true });
 register('inflasi', inflasi.cmdInflasi);
 register('trade', trading.cmdTrade);
 register('portofolio', trading.cmdPortfolio);
+register('margincall', trading.cmdMarginCallAll, { ownerOnly: true });
+register('stabilkan', inflasi.cmdStabilkan, { ownerOnly: true });
 register('jualke', trade.cmdJualKe, { groupOnly: true });
 register('tukar', trade.cmdTukar, { groupOnly: true });
 register('terima', trade.cmdTerima, { groupOnly: true });
