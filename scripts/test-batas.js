@@ -32,7 +32,7 @@ let members = [
 
 (async () => {
     // 1. batas saldo: penambahan berhenti di MAX_BALANCE
-    assert.strictEqual(MAX_BALANCE, 50_000_000);
+    assert.strictEqual(MAX_BALANCE, 1_000_000_000);
     setBal(1, MAX_BALANCE - 100);
     economy.addBalance(jidOf(1), 1000);
     assert.strictEqual(bal(1), MAX_BALANCE, 'addBalance dipotong di batas');
