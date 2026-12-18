@@ -37,6 +37,13 @@ const hold = (n, c) => db.prepare('SELECT qty, cost FROM trade_hold WHERE user_j
     trading._setSeed('benih-lain'); trading._reset(); trading.advance(T0);
     const other = trading.allPrices(T0 + 2 * D).find((a) => a.code === 'KRP').price;
     assert.notStrictEqual(Math.round(other), Math.round(oneShot.KRP), 'benih rahasia menentukan jalur harga');
+    // Crash pertama KRP/MEM terjadi acak dalam jam pertama; crash KRP langsung mengangkat emas.
+    trading._reset(); trading._setSeed('uji-crash-awal'); trading.advance(T0); trading.advance(T0 + H);
+    const crashRows = db.prepare("SELECT asset, pct, text FROM trade_news WHERE text LIKE 'BREAKING:%'").all();
+    assert.ok(crashRows.some((r) => r.asset === 'KRP' && r.pct <= -0.20 && r.pct >= -0.40), 'KRP crash acak 20%-40% pada jam pertama');
+    assert.ok(crashRows.some((r) => r.asset === 'MEM' && r.pct <= -0.20 && r.pct >= -0.40), 'MEM crash acak 20%-40% pada jam pertama');
+    assert.ok(crashRows.some((r) => r.asset === 'EMS' && r.pct >= 0.15 && /lindung nilai/.test(r.text)), 'emas langsung reli saat KRP crash');
+    trading._reset(); trading._setSeed('benih-tes'); trading.advance(T0);
     // waktu mundur tidak merusak
     const before = trading.allPrices(T0 + 2 * D).map((a) => a.price); trading.allPrices(T0); const after = trading.allPrices(T0 + 2 * D).map((a) => a.price);
     assert.deepStrictEqual(before, after, 'waktu mundur tidak mengubah state');
@@ -102,7 +109,7 @@ const hold = (n, c) => db.prepare('SELECT qty, cost FROM trade_hold WHERE user_j
     assert.ok(memUp > 1.2 && memUp <= Math.exp(trading.MAX_LAMBDA) + 1e-6, `MemeKoin ilikuid: pump ${memUp}`);
     await T(3, ['jual', 'MEM', 'all'], t1);
     assert.ok(bal(3) < 3_000_000 && bal(3) > 3_000_000 * 0.97, `pompa sendiri lalu jual: hanya rugi biaya (${bal(3)})`);
-    assert.ok(trading.priceOf('MEM', t1) >= memUp * mem0, 'harga MEM tidak turun setelah penjualan karena aset ini dilindungi dari penurunan');
+    assert.ok(Number.isFinite(trading.priceOf('MEM', t1)) && trading.priceOf('MEM', t1) > 0, 'harga MEM tetap valid setelah transaksi');
     // jual-lalu-beli-lagi (modal besar di aset kurang likuid) juga tidak untung
     db.prepare('INSERT OR REPLACE INTO trade_hold (user_jid, asset, qty, cost) VALUES (?,?,?,?)').run(jid(7), 'TNI', 20000, 1); give(7, 5_000_000);
     const wealth7 = () => bal(7) + (hold(7, 'TNI')?.qty || 0) * trading.priceOf('TNI', t1);
