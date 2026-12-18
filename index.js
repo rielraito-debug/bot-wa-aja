@@ -586,6 +586,7 @@ let isShuttingDown = false;
 let currentSock = null;
 let pairingRequested = false;
 let reconnectTimer = null;
+let pairingFailCount = 0;
 
 async function startBot() {
     if (isShuttingDown) return;
@@ -626,18 +627,25 @@ async function startBot() {
             botConnected = false;
             writeStatus();
             const statusCode = (lastDisconnect?.error instanceof Boom) ? lastDisconnect.error.output?.statusCode : null;
-            if (statusCode !== DisconnectReason.loggedOut && !reconnectTimer) {
+            if (process.env.DEBUG_CONN) logger.warn({ statusCode, registered: !!sock.authState.creds.registered }, 'connection close');
+            const isLoggedOut = statusCode === DisconnectReason.loggedOut;
+            const isPairing = !sock.authState.creds.registered;
+            // Saat pairing belum selesai, 401/restart dari WhatsApp itu normal: sambung ulang, jangan anggap logout.
+            // Batasi percobaan supaya tidak spam server WhatsApp kalau kredensialnya memang ditolak.
+            if (isLoggedOut && isPairing) pairingFailCount++;
+            const pairingGaveUp = isPairing && pairingFailCount >= 5;
+            if ((isLoggedOut && !isPairing) || pairingGaveUp) {
+                logger.error('Sesi logout. Hapus folder auth_info_baileys lalu jalankan ulang untuk login lagi.');
+                setTimeout(() => process.exit(78), 500); // 78 = supervisor jangan restart
+            } else if (!reconnectTimer) {
                 reconnectTimer = setTimeout(() => {
                     reconnectTimer = null;
                     startBot().catch((e) => logger.error({ err: e.message }, 'Gagal membuat ulang koneksi WhatsApp'));
                 }, 5000);
             }
-            else {
-                logger.error('Sesi logout. Hapus folder auth_info_baileys lalu jalankan ulang untuk login lagi.');
-                setTimeout(() => process.exit(78), 500); // 78 = supervisor jangan restart
-            }
         } else if (connection === 'open') {
             if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
+            pairingFailCount = 0;
             logger.info(`✅ Bot terhubung sebagai ${sock.user?.id}`);
             botConnected = true;
             botNumber = String(sock.user?.id || '').split('@')[0].split(':')[0];
