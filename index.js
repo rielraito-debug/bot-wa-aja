@@ -448,7 +448,7 @@ async function handleMessage(sock, msg) {
     const text = helpers.extractText(msg);
     const prefix = BOT_CONFIG.bot?.prefix || '.';
     const roleDebug = roles.getRole(senderNorm, BOT_CONFIG);
-    const parsedCommand = text.startsWith(prefix) ? (text.slice(prefix.length).trim().split(/\\s+/)[0] || '').toLowerCase() : '-';
+    const parsedCommand = text.startsWith(prefix) ? (text.slice(prefix.length).trim().split(/\s+/)[0] || '').toLowerCase() : '-';
     logger.info({
         chat: from,
         sender: sender,
