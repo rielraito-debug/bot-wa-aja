@@ -597,7 +597,7 @@ async function startBot() {
 
     const sock = makeWASocket({
         version, auth: { creds: state.creds, keys: makeCacheableSignalKeyStore(state.keys, pino({ level: 'silent' })) },
-        logger: pino({ level: 'silent' }), printQRInTerminal: false, browser: ['Bot WA', 'Chrome', '1.0.0']
+        logger: pino({ level: 'silent' }), printQRInTerminal: false, browser: ['Ubuntu', 'Chrome', '22.04.4']
     });
     roles.useRealJids(sock);
     currentSock = sock;
