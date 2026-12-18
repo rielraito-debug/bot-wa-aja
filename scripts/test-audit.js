@@ -32,7 +32,7 @@ const NO_SHUFFLE = () => 0.999999; // bom = kotak 1..3
     setEco(1, 0, MAX_BALANCE);
     economy.addBalance(jid(1), 10_000);
     assert.strictEqual(row(1).balance, 0, 'dompet tidak boleh bertambah saat bank sudah penuh');
-    setEco(2, 40_000_000, 5_000_000);
+    setEco(2, MAX_BALANCE - 10_000_000, 5_000_000);
     economy.addBalance(jid(2), 9_000_000);
     assert.strictEqual(row(2).balance, MAX_BALANCE - 5_000_000, 'dompet berhenti di sisa ruang');
     economy.addBalance(jid(2), 1);
