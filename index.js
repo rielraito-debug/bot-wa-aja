@@ -606,6 +606,11 @@ async function startBot() {
     pairingRequested = false;
     let onlineNotificationSent = false;
 
+    // Diagnosa pairing: requestPairingCode tidak menunggu balasan server, jadi tampilkan error iq dari WhatsApp.
+    if (process.env.DEBUG_CONN && sock.ws && typeof sock.ws.on === 'function') {
+        sock.ws.on('CB:iq,type:error', (node) => logger.warn({ node: JSON.stringify(node, (k, v) => ((v && v.type === 'Buffer') || Buffer.isBuffer(v)) ? '<bin>' : v) }, 'server error iq'));
+    }
+
     sock.ev.on('connection.update', async (update) => {
         const { connection, lastDisconnect, qr } = update;
         if (qr) {
