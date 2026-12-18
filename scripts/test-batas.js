@@ -45,9 +45,9 @@ let members = [
     stmts.setWork.run(Date.now(), 200, 200, jidOf(1));
     assert.strictEqual(bal(1), MAX_BALANCE, 'work dipotong di batas');
     // saldo yang sudah melewati batas (data lama) tidak dikurangi paksa
-    setBal(1, 80_000_000);
+    setBal(1, 1_200_000_000);
     economy.addBalance(jidOf(1), 100);
-    assert.strictEqual(bal(1), 80_000_000);
+    assert.strictEqual(bal(1), 1_200_000_000);
     // saldo minus tetap bertambah normal
     setBal(1, -500);
     economy.addBalance(jidOf(1), 200);
@@ -55,7 +55,7 @@ let members = [
 
     // 2. .balance menampilkan batas saldo
     await economy.cmdBalance(sock, mk(1));
-    assert(last().includes('Batas saldo') && last().includes('50.000.000'), last());
+    assert(last().includes('Batas saldo') && last().includes('1.000.000.000'), last());
 
     // 3. transfer ke penerima yang hampir penuh ditolak, uang pengirim tidak hilang
     setBal(1, 1_000_000); setBal(2, MAX_BALANCE - 100);
