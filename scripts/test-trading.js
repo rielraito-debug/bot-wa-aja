@@ -37,12 +37,24 @@ const hold = (n, c) => db.prepare('SELECT qty, cost FROM trade_hold WHERE user_j
     trading._setSeed('benih-lain'); trading._reset(); trading.advance(T0);
     const other = trading.allPrices(T0 + 2 * D).find((a) => a.code === 'KRP').price;
     assert.notStrictEqual(Math.round(other), Math.round(oneShot.KRP), 'benih rahasia menentukan jalur harga');
-    // Crash pertama KRP/MEM terjadi acak dalam jam pertama; crash KRP langsung mengangkat emas.
-    trading._reset(); trading._setSeed('uji-crash-awal'); trading.advance(T0); trading.advance(T0 + H);
-    const crashRows = db.prepare("SELECT asset, pct, text FROM trade_news WHERE text LIKE 'BREAKING:%'").all();
-    assert.ok(crashRows.some((r) => r.asset === 'KRP' && r.pct <= -0.20 && r.pct >= -0.40), 'KRP crash acak 20%-40% pada jam pertama');
-    assert.ok(crashRows.some((r) => r.asset === 'MEM' && r.pct <= -0.20 && r.pct >= -0.40), 'MEM crash acak 20%-40% pada jam pertama');
-    assert.ok(crashRows.some((r) => r.asset === 'EMS' && r.pct >= 0.15 && /lindung nilai/.test(r.text)), 'emas langsung reli saat KRP crash');
+    // Restart bot memicu crash KRP dan MEM 40%-50%, lalu pemulihan 0,1%-1% per menit.
+    trading._reset(); trading._setSeed('uji-crash-restart'); trading.advance(T0);
+    const beforeRestart = Object.fromEntries(trading.allPrices(T0).map((a) => [a.code, a.price]));
+    trading._simulateRestart(); trading.advance(T0 + trading.TICK_MS);
+    const restartRows = db.prepare("SELECT asset, pct, text FROM trade_news WHERE text LIKE 'BREAKING:%'").all();
+    for (const code of ['KRP', 'MEM']) {
+        const row = restartRows.find((r) => r.asset === code);
+        assert.ok(row && row.pct <= -0.40 && row.pct >= -0.50, code + ' crash restart 40%-50%');
+        assert.ok(/BREAKING:/.test(row.text), code + ' memiliki berita crash');
+    }
+    const afterCrash = Object.fromEntries(trading.allPrices(T0 + trading.TICK_MS).map((a) => [a.code, a.price]));
+    trading.advance(T0 + 2 * trading.TICK_MS);
+    const afterRecovery = Object.fromEntries(trading.allPrices(T0 + 2 * trading.TICK_MS).map((a) => [a.code, a.price]));
+    for (const code of ['KRP', 'MEM']) {
+        const recovery = afterRecovery[code] / afterCrash[code] - 1;
+        assert.ok(recovery >= 0.001 - 1e-9 && recovery <= 0.01 + 1e-9, code + ' pulih 0,1%-1% per menit');
+        assert.ok(afterCrash[code] < beforeRestart[code] * 0.61, code + ' turun tajam setelah restart');
+    }
     trading._reset(); trading._setSeed('benih-tes'); trading.advance(T0);
     // waktu mundur tidak merusak
     const before = trading.allPrices(T0 + 2 * D).map((a) => a.price); trading.allPrices(T0); const after = trading.allPrices(T0 + 2 * D).map((a) => a.price);
