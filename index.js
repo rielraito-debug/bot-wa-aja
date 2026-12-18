@@ -630,18 +630,25 @@ async function startBot() {
             if (process.env.DEBUG_CONN) logger.warn({ statusCode, registered: !!sock.authState.creds.registered }, 'connection close');
             const isLoggedOut = statusCode === DisconnectReason.loggedOut;
             const isPairing = !sock.authState.creds.registered;
-            // Saat pairing belum selesai, 401/restart dari WhatsApp itu normal: sambung ulang, jangan anggap logout.
-            // Batasi percobaan supaya tidak spam server WhatsApp kalau kredensialnya memang ditolak.
-            if (isLoggedOut && isPairing) pairingFailCount++;
-            const pairingGaveUp = isPairing && pairingFailCount >= 5;
-            if ((isLoggedOut && !isPairing) || pairingGaveUp) {
-                logger.error('Sesi logout. Hapus folder auth_info_baileys lalu jalankan ulang untuk login lagi.');
+            // Pairing belum selesai (kode kedaluwarsa/408, 401, dll). requestPairingCode menyimpan kredensial setengah jadi
+            // (creds.me terisi), dan kalau dipakai lagi untuk reconnect, WhatsApp membalas 401. Jadi buang sesi itu dan
+            // mulai bersih supaya keluar kode baru. 515 dikecualikan: itu restart normal tepat setelah pairing berhasil.
+            const pairingAborted = isPairing && statusCode !== DisconnectReason.restartRequired;
+            if (pairingAborted) pairingFailCount++;
+            if (pairingAborted && pairingFailCount >= 5) {
+                logger.error('Pairing gagal 5 kali berturut-turut. Cek BOT_NUMBER dan aplikasi WhatsApp yang dipakai, lalu jalankan ulang.');
                 setTimeout(() => process.exit(78), 500); // 78 = supervisor jangan restart
+            } else if (isLoggedOut && !isPairing) {
+                logger.error('Sesi logout. Hapus folder auth_info_baileys lalu jalankan ulang untuk login lagi.');
+                setTimeout(() => process.exit(78), 500);
             } else if (!reconnectTimer) {
+                if (pairingAborted) {
+                    try { fs.rmSync(process.env.SESSION_DIR || 'auth_info_baileys', { recursive: true, force: true }); } catch (e) { logger.error({ err: e.message }, 'Gagal membersihkan sesi pairing'); }
+                }
                 reconnectTimer = setTimeout(() => {
                     reconnectTimer = null;
                     startBot().catch((e) => logger.error({ err: e.message }, 'Gagal membuat ulang koneksi WhatsApp'));
-                }, 5000);
+                }, pairingAborted ? 3000 : 5000);
             }
         } else if (connection === 'open') {
             if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
