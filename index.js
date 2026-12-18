@@ -447,6 +447,19 @@ async function handleMessage(sock, msg) {
     const senderNorm = helpers.normalizeJid(sender);
     const text = helpers.extractText(msg);
     const prefix = BOT_CONFIG.bot?.prefix || '.';
+    const roleDebug = roles.getRole(senderNorm, BOT_CONFIG);
+    const parsedCommand = text.startsWith(prefix) ? (text.slice(prefix.length).trim().split(/\\s+/)[0] || '').toLowerCase() : '-';
+    logger.info({
+        chat: from,
+        sender: sender,
+        senderNorm,
+        role: roleDebug,
+        fromMe: !!msg.key.fromMe,
+        messageKeys: Object.keys(msg.message || {}),
+        hasText: !!text,
+        command: parsedCommand,
+        prefix
+    }, '[MESSAGE-IN] pesan diterima handler');
 
     // 0. Pengguna yang di-ban diabaikan total (owner & co-owner kebal)
     if (akses.isBanned(senderNorm) && roles.getRole(senderNorm, BOT_CONFIG) === roles.ROLES.PUBLIC) return;
@@ -660,10 +673,31 @@ Bot berhasil terhubung kembali setelah restart.
 
     sock.ev.on('creds.update', saveCreds);
     sock.ev.on('messages.upsert', async ({ messages, type }) => {
-        if (type !== 'notify') return;
+        logger.info({
+            type,
+            count: Array.isArray(messages) ? messages.length : 0,
+            items: (messages || []).slice(0, 10).map((msg) => ({
+                chat: msg?.key?.remoteJid,
+                sender: msg?.key?.participant || msg?.key?.remoteJid,
+                fromMe: !!msg?.key?.fromMe,
+                messageKeys: Object.keys(msg?.message || {})
+            }))
+        }, '[UPSERT] event pesan WhatsApp diterima');
+        if (type !== 'notify') {
+            logger.debug({ type }, '[UPSERT] event diabaikan karena bukan notify');
+            return;
+        }
         for (const msg of messages) {
-            if (await guard.onRevoke(sock, msg).catch((e) => { logger.error({ err: e.message }, 'antidelete'); return true; })) continue;
-            await handleMessage(sock, msg).catch(e => logger.error({ err: e.message }, 'msg error'));
+            if (await guard.onRevoke(sock, msg).catch((e) => { logger.error({ err: e.message }, 'antidelete'); return true; })) {
+                logger.debug({ chat: msg?.key?.remoteJid }, '[MESSAGE] dilewati oleh pemeriksaan antidelete');
+                continue;
+            }
+            await handleMessage(sock, msg).catch(e => logger.error({
+                err: e.message,
+                stack: e.stack,
+                chat: msg?.key?.remoteJid,
+                sender: msg?.key?.participant || msg?.key?.remoteJid
+            }, 'msg error'));
         }
     });
 
