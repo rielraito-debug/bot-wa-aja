@@ -606,9 +606,17 @@ async function startBot() {
     pairingRequested = false;
     let onlineNotificationSent = false;
 
-    // Diagnosa pairing: requestPairingCode tidak menunggu balasan server, jadi tampilkan error iq dari WhatsApp.
-    if (process.env.DEBUG_CONN && sock.ws && typeof sock.ws.on === 'function') {
-        sock.ws.on('CB:iq,type:error', (node) => logger.warn({ node: JSON.stringify(node, (k, v) => ((v && v.type === 'Buffer') || Buffer.isBuffer(v)) ? '<bin>' : v) }, 'server error iq'));
+    // requestPairingCode tidak menunggu balasan server, jadi penolakan (mis. 429 rate-overlimit) tidak kelihatan.
+    // Pantau error iq: catat saat DEBUG_CONN, dan berhenti total kalau WhatsApp membatasi permintaan kode pairing.
+    if (sock.ws && typeof sock.ws.on === 'function') {
+        sock.ws.on('CB:iq,type:error', (node) => {
+            if (process.env.DEBUG_CONN) logger.warn({ node: JSON.stringify(node, (k, v) => ((v && v.type === 'Buffer') || Buffer.isBuffer(v)) ? '<bin>' : v) }, 'server error iq');
+            const err = Array.isArray(node && node.content) ? node.content.find((c) => c && c.tag === 'error') : null;
+            if (err && err.attrs && String(err.attrs.code) === '429' && !sock.authState.creds.registered) {
+                logger.error('WhatsApp membatasi permintaan kode pairing (429 rate-overlimit). Tunggu beberapa jam tanpa mencoba lagi, lalu jalankan SEKALI. Atau login QR dari perangkat lain (kosongkan BOT_NUMBER).');
+                setTimeout(() => process.exit(78), 500); // 78 = supervisor jangan restart
+            }
+        });
     }
 
     sock.ev.on('connection.update', async (update) => {
@@ -640,8 +648,8 @@ async function startBot() {
             // mulai bersih supaya keluar kode baru. 515 dikecualikan: itu restart normal tepat setelah pairing berhasil.
             const pairingAborted = isPairing && statusCode !== DisconnectReason.restartRequired;
             if (pairingAborted) pairingFailCount++;
-            if (pairingAborted && pairingFailCount >= 5) {
-                logger.error('Pairing gagal 5 kali berturut-turut. Cek BOT_NUMBER dan aplikasi WhatsApp yang dipakai, lalu jalankan ulang.');
+            if (pairingAborted && pairingFailCount >= 3) {
+                logger.error('Pairing gagal 3 kali berturut-turut. Cek BOT_NUMBER dan aplikasi WhatsApp yang dipakai, lalu jalankan ulang.');
                 setTimeout(() => process.exit(78), 500); // 78 = supervisor jangan restart
             } else if (isLoggedOut && !isPairing) {
                 logger.error('Sesi logout. Hapus folder auth_info_baileys lalu jalankan ulang untuk login lagi.');

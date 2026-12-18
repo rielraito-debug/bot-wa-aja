@@ -76,8 +76,14 @@ async function main() {
                     console.log('   Buka WhatsApp yang login dengan nomor itu (WhatsApp Business kalau nomornya di sana)');
                     console.log('   Perangkat tertaut > Tautkan perangkat > Tautkan dengan nomor telepon > ketik kode di atas\n');
                 } catch (e) {
-                    asked = false;
                     console.error('Gagal meminta kode pairing:', e.message);
+                    if (/rate-overlimit|429/i.test(String(e.message))) {
+                        console.error('\n⛔ WhatsApp membatasi permintaan kode pairing (429 rate-overlimit) untuk nomor/IP ini.');
+                        console.error('   Berhenti supaya tidak memperpanjang pembatasan. Tunggu beberapa jam tanpa mencoba lagi,');
+                        console.error('   lalu jalankan node pair.js SEKALI. Atau pakai login QR dari perangkat lain (kosongkan BOT_NUMBER).\n');
+                        process.exit(2);
+                    }
+                    asked = false;
                 }
             }
 
