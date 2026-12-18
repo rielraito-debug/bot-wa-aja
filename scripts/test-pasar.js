@@ -49,8 +49,8 @@ const bal = (n) => stmts.getEconomy.get(jid(n)).balance;
         const t = base + d * 86400_000;
         for (const it of items.SHOP_ITEMS) {
             const p = pasar.price(it, t);
-            const cm = pasar.cryptoShopMultiplier(t) / 10;
-            assert.ok(p >= it.price * 0.8 * 10 * cm && p <= Math.min(Math.floor(MAX_BALANCE / 1.06), it.price * 1.2 * 10 * cm), `${it.id} hari ${d}: ${p}`);
+            const cryptoFactor = pasar.cryptoShopMultiplier(t) / 10;
+            assert.ok(p >= it.price * 0.8 * 10 * cryptoFactor && p <= Math.min(Math.floor(MAX_BALANCE / 1.06), it.price * 1.2 * 10 * cryptoFactor), `${it.id} hari ${d}: ${p}`);
             if (it.id === cm.id) prices.add(p);
         }
     }
