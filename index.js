@@ -485,6 +485,7 @@ async function startBot() {
             botConnected = false;
             writeStatus();
             const statusCode = (lastDisconnect?.error instanceof Boom) ? lastDisconnect.error.output?.statusCode : null;
+            logger.warn({ statusCode, alasan: lastDisconnect?.error?.message }, '🔌 Koneksi WhatsApp terputus');
             if (statusCode !== DisconnectReason.loggedOut && !reconnectTimer) {
                 reconnectTimer = setTimeout(() => {
                     reconnectTimer = null;
@@ -505,7 +506,9 @@ async function startBot() {
             // Satu notifikasi per socket; abaikan event open duplikat dari Baileys.
             const ownerRaw = BOT_CONFIG.owner?.number || process.env.OWNER_NUMBER || '';
             const ownerNumber = String(ownerRaw).replace(/\D/g, '');
-            if (ownerNumber && !onlineNotificationSent) {
+            // Maksimal satu notifikasi per jam, tetap berlaku walau proses restart (disimpan di database)
+            const lastNotice = Number(db.prepare("SELECT value FROM bot_flags WHERE key='online_notice'").get()?.value || 0);
+            if (ownerNumber && !onlineNotificationSent && Date.now() - lastNotice > 3600_000) {
                 onlineNotificationSent = true;
                 try {
                     await sock.sendMessage(`${ownerNumber}@s.whatsapp.net`, {
@@ -516,11 +519,12 @@ Bot berhasil terhubung kembali setelah restart.
 📱 Nomor bot: *${botNumber || '-'}*
 ⏰ Waktu: *${new Date().toLocaleString('id-ID', { timeZone: 'Asia/Makassar' })} WITA*`
                     });
+                    db.prepare("INSERT OR REPLACE INTO bot_flags (key, value) VALUES ('online_notice', ?)").run(String(Date.now()));
                     logger.info({ ownerNumber }, 'Notifikasi bot online berhasil dikirim');
                 } catch (e) {
                     logger.error({ err: e.message, ownerNumber }, 'Gagal mengirim notifikasi bot online');
                 }
-            } else {
+            } else if (!ownerNumber) {
                 logger.warn('Notifikasi bot online dilewati: OWNER_NUMBER / owner.number belum diatur');
             }
 
