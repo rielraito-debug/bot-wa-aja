@@ -270,7 +270,6 @@ register('setlockaction', groupLock.cmdSetLockAction, { ownerOnly: true });
 register('backup', backup.cmdBackup, { ownerOnly: true });
 register('restore', restore.cmdRestore, { ownerOnly: true });
 register('broadcast', ownerTools.cmdBroadcast, { ownerOnly: true });
-register('jadwalpesan', jadwalPesan.cmdJadwalPesan, { ownerOnly: true });
 
 // Penjaga & manajemen grup
 register('verifikasi', guard.cmdVerifikasi, { groupOnly: true, adminOnly: true });
