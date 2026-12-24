@@ -211,7 +211,7 @@ const upload = async (type, buf, mime, name) => {
         const c = (await call('GET', '/api/commands')).json;
         const by = Object.fromEntries(c.commands.map((x) => [x.name, x]));
         assert.equal(c.commands.length, require('../lib/commandCatalog').COMMANDS.length);
-        assert.equal(by.ping.access, 'public'); assert.equal(by.rugi.access, 'public'); assert.equal(by.kick.access, 'supervisor'); assert.equal(by.maintenance.access, 'coowner'); assert.equal(by.addsupervisor.access, 'coowner'); assert.equal(by.restart.access, 'owner'); assert.equal(by.backup.access, 'owner'); assert.equal(by.addcoowner.access, 'owner');
+        assert.equal(by.ping.access, 'public'); assert.equal(by.kick.access, 'supervisor'); assert.equal(by.maintenance.access, 'coowner'); assert.equal(by.addsupervisor.access, 'coowner'); assert.equal(by.restart.access, 'owner'); assert.equal(by.backup.access, 'owner'); assert.equal(by.addcoowner.access, 'owner');
         assert.ok(c.commands.every((x) => c.categories.some((k) => k.id === x.category)));
     });
 

@@ -1,6 +1,6 @@
 const libs = [
     'ai', 'sticker', 'imageEnhance', 'videoSearch', 'spotify',
-    'economy', 'minigame', 'stats', 'groupRoles'
+    'stats', 'groupRoles'
 ];
 
 let failed = [];

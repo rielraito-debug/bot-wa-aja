@@ -338,8 +338,6 @@ app.get('/api/stats', (req, res) => {
         activeWarnings: c('SELECT COUNT(*) AS c FROM warnings WHERE count > 0'),
         totalKicks: c('SELECT COUNT(*) AS c FROM kick_log'),
         afkNow: c('SELECT COUNT(*) AS c FROM afk'),
-        totalCoins: c('SELECT SUM(balance) AS c FROM economy'),
-        economyUsers: c('SELECT COUNT(*) AS c FROM economy'),
         coowners: roles.listCoowners().length,
         supervisors: roles.listSupervisors().length,
     });
@@ -356,9 +354,7 @@ app.get('/api/stats/detail', (req, res) => {
         hourly,
         topCommands: safeAll('SELECT command, count FROM command_stats ORDER BY count DESC LIMIT 10'),
         topMembers: safeAll(`SELECT user_jid, SUM(message_count) AS messages, SUM(vn_count) AS vn, SUM(sticker_count) AS stickers, SUM(media_count) AS media
-            FROM group_members GROUP BY user_jid ORDER BY messages DESC LIMIT 10`).map((r) => ({ number: num(r.user_jid), messages: r.messages, vn: r.vn, stickers: r.stickers, media: r.media })),
-        topRich: safeAll('SELECT user_jid, balance, total_earned, daily_streak FROM economy ORDER BY balance DESC LIMIT 10')
-            .map((r) => ({ number: num(r.user_jid), balance: r.balance, earned: r.total_earned, streak: r.daily_streak })),
+            FROM group_members GROUP BY user_jid ORDER BY messages DESC LIMIT 10`).map((r) => ({ number: num(r.user_jid), messages: r.messages, vn: r.vn, stickers: r.stickers, media: r.media }))
     });
 });
 

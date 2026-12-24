@@ -1,5 +1,5 @@
 // Tes fitur: restore, broadcast, verifikasi, mute, anti-delete, rules, kickinactive, jadwal grup,
-// rangkum, qr, note/todo, polling/absen, dan menu ekonomi/game. Jalankan: npm run test:tools
+// rangkum, qr, note/todo, polling/absen, dan menu utama. Jalankan: npm run test:tools
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -324,36 +324,13 @@ const bd = (text, extra) => ({ key: { remoteJid: G, participant: jid('6281000000
     assert.match(await say(polling.cmdAbsen, GROUP_ADMIN, '.absen selesai'), /ABSEN SELESAI[\s\S]*Hadir: \*2\*/);
     assert.match(await say(polling.cmdHadir, N, '.hadir'), /Tidak ada absen/);
 
-    // ===== 13. Menu ekonomi & game terpisah =====
+    // ===== 13. Menu: kategori ekonomi & game sudah dihapus =====
     const cmds = new Map(COMMANDS.flatMap((c) => [c.name, ...(c.aliases || [])].map((n) => [n, { permission: c.ownerOnly ? 'owner' : `cmd:${c.name}`, ownerOnly: !!c.ownerOnly }])));
-    cmds.set('menuekonomi', { permission: 'cmd:help' }); cmds.set('menugame', { permission: 'cmd:help' });
-    const eko = COMMANDS.filter((c) => c.category === 'ekonomi').map((c) => c.name);
-    const game = COMMANDS.filter((c) => c.category === 'game').map((c) => c.name);
-    assert.ok(CATEGORIES.some((c) => c.id === 'ekonomi') && CATEGORIES.some((c) => c.id === 'game'));
-    assert.ok(eko.length >= 15 && game.length >= 15, 'kedua kategori terisi');
-    assert.ok(!eko.some((n) => game.includes(n)), 'tidak ada perintah di dua kategori');
-    for (const n of ['saldo', 'bank', 'rob', 'quest', 'gacha', 'shop', 'lelang', 'mancing']) assert.ok(eko.includes(n), `${n} ada di ekonomi`);
-    for (const n of ['slot', 'mines', 'blackjack', 'tebakgambar', 'dungeon', 'pet', 'rugi']) assert.ok(game.includes(n), `${n} ada di game`);
-
+    assert.ok(!CATEGORIES.some((c) => ['ekonomi', 'game'].includes(c.id)), 'kategori ekonomi/game sudah tidak ada');
+    assert.ok(!COMMANDS.some((c) => ['ekonomi', 'game'].includes(c.category)), 'tidak ada command ekonomi/game');
     const main = menu.buildMenu(cmds, 'public', CFG);
-    assert.ok(!/\.saldo|\.slot|\.mines/.test(main), 'menu utama tidak memuat isi ekonomi/game');
-    assert.match(main, /\.menuekonomi[\s\S]*\.menugame/);
+    assert.ok(!/\.saldo|\.slot|\.mines|\.menuekonomi|\.menugame/.test(main), 'menu utama tidak memuat ekonomi/game');
     assert.match(main, /\.ping/);
-    const mEko = menu.buildCategoryMenu('ekonomi', cmds, 'primary', CFG);
-    assert.match(mEko, /MENU EKONOMI/);
-    for (const n of eko) assert.ok(mEko.includes(`.${COMMANDS.find((c) => c.name === n).usage}`), `.${n} muncul di menu ekonomi`);
-    assert.ok(!/\.slot|\.mines|\.dungeon/.test(mEko), 'menu ekonomi tidak memuat game');
-    const mGame = menu.buildCategoryMenu('game', cmds, 'primary', CFG);
-    assert.ok(!/\.addtebak|\.deltebak/.test(menu.buildCategoryMenu('game', cmds, 'public', CFG)), 'perintah khusus co-owner disembunyikan dari member');
-    assert.match(mGame, /MENU GAME/);
-    for (const n of game) assert.ok(mGame.includes(`.${COMMANDS.find((c) => c.name === n).usage}`), `.${n} muncul di menu game`);
-    assert.ok(!/\.saldo|\.bank|\.shop/.test(mGame), 'menu game tidak memuat ekonomi');
-    // perintah yang tidak boleh dipakai tidak ditampilkan
-    const cmdsNoRob = new Map(cmds); cmdsNoRob.delete('rob');
-    assert.ok(!menu.buildCategoryMenu('ekonomi', cmdsNoRob, 'public', CFG).includes('*.rob @user*'));
-    // kirim lewat handler
-    clear(); await menu.sendCategoryMenu('game')(sock, mk('6281000000003'), cmds, { senderNorm: jid('6281000000003') }, CFG);
-    assert.match(last(), /MENU GAME/);
 
     console.log('✅ Semua tes fitur tools lolos');
     process.exit(0);

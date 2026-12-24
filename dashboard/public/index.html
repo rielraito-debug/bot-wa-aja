@@ -197,7 +197,7 @@
                                     <div class="feat"><i class="fa-solid fa-download"></i><span>Cari Video</span><label class="switch"><input type="checkbox" data-bind="features.video"><span class="sl"></span></label></div>
                                     <div class="feat"><i class="fa-solid fa-shield-halved"></i><span>Moderasi</span><label class="switch"><input type="checkbox" data-bind="features.moderation"><span class="sl"></span></label></div>
                                     <div class="feat"><i class="fa-solid fa-door-open"></i><span>Welcome &amp; Goodbye</span><label class="switch"><input type="checkbox" data-bind="features.welcomeGoodbye"><span class="sl"></span></label></div>
-                                    <div class="feat"><i class="fa-solid fa-gamepad"></i><span>Game &amp; Fun</span><label class="switch"><input type="checkbox" data-bind="features.economy"><span class="sl"></span></label></div>
+                                    <div class="feat"><i class="fa-solid fa-ranking-star"></i><span>Level &amp; Rank</span><label class="switch"><input type="checkbox" data-bind="features.economy"><span class="sl"></span></label></div>
                                     <div class="feat"><i class="fa-solid fa-bed"></i><span>AFK</span><label class="switch"><input type="checkbox" data-bind="features.afk"><span class="sl"></span></label></div>
                                 </div>
                             </div>
@@ -270,8 +270,8 @@
                     </div>
 
                     <div class="mod">
-                        <div class="mod-head"><span class="mod-ic"><i class="fa-solid fa-gamepad"></i></span><div><h4>Game &amp; Fun</h4><p>Ekonomi koin, daily, kerja, mancing, nanem, tambang, dan leaderboard.</p></div><label class="switch"><input type="checkbox" data-bind="features.economy"><span class="sl"></span></label></div>
-                        <div class="mod-foot"><code class="cmd">.daily</code><code class="cmd">.work</code><code class="cmd">.mancing</code><code class="cmd">.tambang</code><code class="cmd">.lb</code></div>
+                        <div class="mod-head"><span class="mod-ic"><i class="fa-solid fa-ranking-star"></i></span><div><h4>Level &amp; Rank</h4><p>XP dari chat aktif, level, rank, dan papan peringkat level.</p></div><label class="switch"><input type="checkbox" data-bind="features.economy"><span class="sl"></span></label></div>
+                        <div class="mod-foot"><code class="cmd">.rank</code><code class="cmd">.level</code><code class="cmd">.toplevel</code></div>
                     </div>
 
                     <div class="mod">
@@ -336,7 +336,7 @@
                                 <button class="btn btn-primary btn-sm" type="submit"><i class="fa-solid fa-plus"></i> Tambah</button>
                             </form>
                             <div class="list" id="coownerList"></div>
-                            <p class="hint">Co-Owner: sebagian perintah owner (kelola Supervisor, whitelist grup, maintenance), tidak bisa restart/backup/reset ekonomi. Supervisor: moderasi &amp; pengelolaan grup.</p>
+                            <p class="hint">Co-Owner: sebagian perintah owner (kelola Supervisor, whitelist grup, maintenance), tidak bisa restart/backup/reset. Supervisor: moderasi &amp; pengelolaan grup.</p>
                         </div>
                     </div>
                     <div class="panel">
@@ -405,10 +405,6 @@
                         <div class="panel-head"><i class="fa-solid fa-comments"></i><h3>Member Teraktif</h3></div>
                         <div class="table-wrap"><table class="tbl" id="topMembers"><thead><tr><th>#</th><th>Nomor</th><th class="r">Pesan</th><th class="r">VN</th><th class="r">Stiker</th></tr></thead><tbody></tbody></table></div>
                     </div>
-                    <div class="panel">
-                        <div class="panel-head"><i class="fa-solid fa-coins"></i><h3>Pengguna Terkaya</h3></div>
-                        <div class="table-wrap"><table class="tbl" id="topRich"><thead><tr><th>#</th><th>Nomor</th><th class="r">Saldo</th><th class="r">Streak</th></tr></thead><tbody></tbody></table></div>
-                    </div>
                 </div>
             </section>
 
@@ -433,7 +429,7 @@
                 <div class="panel">
                     <div class="panel-head"><i class="fa-solid fa-database"></i><h3>Backup Database</h3></div>
                     <div class="panel-body">
-                        <p class="hint">Unduh salinan database (koin, level, pet, utang, dll) sebagai file .db.gz. Bot juga mengirimnya ke chat owner tiap 24 jam. Hanya aktif bila <code>DASHBOARD_PASSWORD</code> diisi di .env. Pulihkan lewat perintah <code>.restore</code>.</p>
+                        <p class="hint">Unduh salinan database (level, pengguna, pengaturan, dll) sebagai file .db.gz. Bot juga mengirimnya ke chat owner tiap 24 jam. Hanya aktif bila <code>DASHBOARD_PASSWORD</code> diisi di .env. Pulihkan lewat perintah <code>.restore</code>.</p>
                         <p><a class="btn btn-primary btn-sm" href="/api/backup/download" download><i class="fa-solid fa-download"></i> Unduh backup sekarang</a></p>
                     </div>
                 </div>

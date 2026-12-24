@@ -14,7 +14,6 @@ const { stmts, db } = require('./lib/db');
 const helpers = require('./lib/helpers');
 const auth = require('./lib/auth');
 const roles = require('./lib/roles');
-const rateLimit = require('./lib/rateLimit');
 const moderation = require('./lib/moderation');
 const afk = require('./lib/afk');
 const ai = require('./lib/ai');
@@ -25,13 +24,6 @@ const groupUtils = require('./lib/groupUtils');
 const videoSearch = require('./lib/videoSearch');
 const waifu = require('./lib/waifu');
 const spotify = require('./lib/spotify');
-const economy = require('./lib/economy');
-const taruhan = require('./lib/taruhan');
-const tebak = require('./lib/tebak');
-const minigame = require('./lib/minigame');
-const dungeon = require('./lib/dungeon');
-const shop = require('./lib/shop');
-const auction = require('./lib/auction');
 const stats = require('./lib/stats');
 const groupRoles = require('./lib/groupRoles');
 const configCommands = require('./lib/configCommands');
@@ -40,26 +32,13 @@ const groupLock = require('./lib/groupLock');
 const autoMaintenance = require('./lib/autoMaintenance');
 const menu = require('./lib/menu');
 const level = require('./lib/level');
-const pet = require('./lib/pet');
 const downloader = require('./lib/downloader');
 const utilitas = require('./lib/utilitas');
 const ocr = require('./lib/ocr');
 const akses = require('./lib/akses');
 const pelanggaran = require('./lib/pelanggaran');
-const harian = require('./lib/harian');
-const jackpot = require('./lib/jackpot');
-const kuis = require('./lib/kuis');
 const remind = require('./lib/remind');
 const filters = require('./lib/filters');
-const kartu = require('./lib/kartu');
-const quest = require('./lib/quest');
-const bank = require('./lib/bank');
-const robbank = require('./lib/robbank');
-const inflasi = require('./lib/inflasi');
-const trading = require('./lib/trading');
-const pinjaman = require('./lib/pinjaman');
-const trade = require('./lib/trade');
-const gacha = require('./lib/gacha');
 const backup = require('./lib/backup');
 const restore = require('./lib/restore');
 const ownerTools = require('./lib/ownerTools');
@@ -69,7 +48,6 @@ const rangkum = require('./lib/rangkum');
 const tools = require('./lib/tools');
 const notes = require('./lib/notes');
 const polling = require('./lib/polling');
-const rugi = require('./lib/rugi');
 
 // ==========================================
 // CONFIG LOADER
@@ -171,8 +149,6 @@ register('ping', async (sock, msg) => {
 const helpHandler = (sock, msg, args, ctx, botConfig) => menu.sendMenu(sock, msg, commands, ctx, botConfig);
 register('help', helpHandler);
 register('menu', helpHandler, { permission: 'cmd:help' });
-register('menuekonomi', (sock, msg, args, ctx, botConfig) => menu.sendCategoryMenu('ekonomi')(sock, msg, commands, ctx, botConfig), { permission: 'cmd:help' });
-register('menugame', (sock, msg, args, ctx, botConfig) => menu.sendCategoryMenu('game')(sock, msg, commands, ctx, botConfig), { permission: 'cmd:help' });
 
 // AFK
 register('afk', afk.cmdAfk);
@@ -201,29 +177,9 @@ register('waifu', waifu.cmdWaifu);
 register('spotify', spotify.cmdSpotify);
 
 // Ekonomi
-register('daily', economy.cmdDaily);
-register('work', economy.cmdWork);
-register('transfer', economy.cmdTransfer);
-register('saldo', economy.cmdBalance);
-register('balance', economy.cmdBalance);
-register('lb', economy.cmdLeaderboard);
-register('leaderboard', economy.cmdLeaderboard);
 
 // Minigame
-register('tebakanime', tebak.cmdTebakAnime);
-register('tebakgambar', tebak.cmdTebakGambar);
 // .hint/.nyerah: kuis (cerdas cermat / tebak kata) lebih dulu, kalau tidak ada baru tebak gambar
-register('hint', async (...a) => { if (!(await kuis.cmdHint(...a))) return tebak.cmdHint(...a); });
-register('nyerah', async (...a) => { if (!(await kuis.cmdNyerah(...a))) return tebak.cmdNyerah(...a); });
-register('cerdas', kuis.cmdCerdas, { groupOnly: true });
-register('tebakkata', kuis.cmdTebakKata, { groupOnly: true });
-register('addsoal', kuis.cmdAddSoal);
-register('listsoal', kuis.cmdListSoal);
-register('delsoal', kuis.cmdDelSoal);
-register('pvp', pet.cmdPvp, { groupOnly: true });
-register('harian', harian.cmdHarian, { groupOnly: true });
-register('mingguan', harian.cmdMingguan);
-register('jackpot', jackpot.cmdJackpot);
 register('ban', akses.cmdBan);
 register('unban', akses.cmdUnban);
 register('banlist', akses.cmdBanList);
@@ -235,48 +191,6 @@ register('tts', utilitas.cmdTts);
 register('ocr', ocr.cmdOcr);
 register('jadwalsholat', utilitas.cmdJadwalSholat);
 register('quotes', utilitas.cmdQuotes);
-register('addtebak', tebak.cmdAddTebak);
-register('listtebak', tebak.cmdListTebak);
-register('deltebak', tebak.cmdDelTebak);
-register('slot', taruhan.slot);
-register('koin', taruhan.koin);
-register('dadu', taruhan.dadu);
-register('suit', taruhan.suit);
-register('blackjack', kartu.cmdBlackjack);
-register('hit', kartu.cmdHit);
-register('stand', kartu.cmdStand);
-register('tebakangka', kartu.cmdTebakAngka);
-register('angka', kartu.cmdAngka);
-register('mines', kartu.cmdMines);
-register('buka', kartu.cmdBuka);
-register('cashout', kartu.cmdCashout);
-register('quest', quest.cmdQuest);
-register('misi', quest.cmdQuest);
-register('bank', bank.cmdBank);
-register('deposit', bank.cmdDeposit);
-register('tarik', bank.cmdTarik);
-register('rob', bank.cmdRob, { groupOnly: true });
-register('robbank', robbank.cmdRobBank, { groupOnly: true });
-register('inflasi', inflasi.cmdInflasi);
-register('trade', trading.cmdTrade);
-register('settrade', trading.cmdSetTradePrice, { ownerOnly: true });
-register('portofolio', trading.cmdPortfolio);
-register('jualke', trade.cmdJualKe, { groupOnly: true });
-register('tukar', trade.cmdTukar, { groupOnly: true });
-register('terima', trade.cmdTerima, { groupOnly: true });
-register('tolak', trade.cmdTolak, { groupOnly: true });
-register('batal', trade.cmdBatal, { groupOnly: true });
-register('tawaran', trade.cmdTawaran, { groupOnly: true });
-register('pinjam', pinjaman.cmdPinjam);
-register('bayar', pinjaman.cmdBayar);
-register('pinjaman', pinjaman.cmdPinjaman);
-register('gacha', gacha.cmdGacha);
-register('rugi', rugi.cmdRugi);
-register('pet', pet.cmdPet);
-register('adopt', pet.cmdAdopt);
-register('feed', pet.cmdFeed);
-register('train', pet.cmdTrain);
-register('petjual', pet.cmdPetSell);
 register('rank', level.cmdRank, { groupOnly: true });
 register('level', level.cmdRank, { groupOnly: true });
 register('toplevel', level.cmdTopLevel, { groupOnly: true });
@@ -296,27 +210,10 @@ register('antitoxic', filters.cmdAntiToxic, { groupOnly: true });
 register('antivirtex', filters.cmdAntiVirtex, { groupOnly: true });
 register('antisw', filters.cmdAntiSw, { groupOnly: true });
 register('autoreply', filters.cmdAutoReply, { groupOnly: true });
-register('mancing', minigame.cmdMancing);
-register('nanem', minigame.cmdNanem);
-register('tambang', minigame.cmdTambang);
-register('hasil', minigame.cmdHasil);
-register('inventory', minigame.cmdInventory);
-register('inv', minigame.cmdInventory);
-register('jual', minigame.cmdSell);
-register('dungeon', dungeon.cmdDungeon);
-register('latihan', dungeon.cmdLatihan);
-register('berburu', dungeon.cmdDungeon, { permission: 'cmd:dungeon' });
 
 // Shop
-register('shop', shop.cmdShop);
-register('toko', shop.cmdShop, { permission: 'cmd:shop' });
-register('beli', shop.cmdBuy);
 
 // Lelang
-register('lelang', auction.cmdLelang, { groupOnly: true });
-register('bid', auction.cmdBid, { groupOnly: true });
-register('lelangaktif', auction.cmdLelangAktif, { groupOnly: true });
-register('batallelang', auction.cmdBatalLelang, { groupOnly: true });
 
 // Stats
 register('profil', stats.cmdProfile);
@@ -353,9 +250,6 @@ register('setantilink', configCommands.cmdSetAntilink);
 register('setantispam', configCommands.cmdSetAntispam);
 
 // Role Commands
-register('resetuang', economy.cmdResetUang, { ownerOnly: true, groupOnly: true });
-register('resetinv', economy.cmdResetInv, { ownerOnly: true, groupOnly: true });
-register('resetinventory', economy.cmdResetInv, { ownerOnly: true, groupOnly: true, permission: 'cmd:resetinv' });
 register('addcoowner', roleCommands.cmdAddCoowner, { ownerOnly: true });
 register('removecoowner', roleCommands.cmdRemoveCoowner, { ownerOnly: true });
 register('listcoowner', roleCommands.cmdListCoowner);
@@ -414,20 +308,12 @@ const FEATURE_GATES = {
     hd: 'sticker', enhance: 'sticker',
     video: 'video',
     spotify: 'spotify',
-    daily: 'economy', work: 'economy', transfer: 'economy', saldo: 'economy', balance: 'economy', lb: 'economy', leaderboard: 'economy',
-    tebakanime: 'economy', tebakgambar: 'economy', slot: 'economy', koin: 'economy', dadu: 'economy', suit: 'economy', mancing: 'economy', nanem: 'economy', tambang: 'economy', hasil: 'economy', inventory: 'economy', inv: 'economy', jual: 'economy', dungeon: 'economy', berburu: 'economy',
-    shop: 'economy', toko: 'economy', beli: 'economy',
-    lelang: 'economy', bid: 'economy', lelangaktif: 'economy', batallelang: 'economy',
-    blackjack: 'economy', hit: 'economy', stand: 'economy', tebakangka: 'economy', angka: 'economy', rugi: 'economy',
-    pet: 'economy', adopt: 'economy', feed: 'economy', train: 'economy', petjual: 'economy',
     rank: 'economy', level: 'economy', toplevel: 'economy',
     rangkum: 'ai',
-    mines: 'economy', buka: 'economy', cashout: 'economy', quest: 'economy', misi: 'economy', bank: 'economy', deposit: 'economy', tarik: 'economy', rob: 'economy', robbank: 'economy', inflasi: 'economy', trade: 'economy', portofolio: 'economy', gacha: 'economy', pinjam: 'economy', bayar: 'economy', jualke: 'economy', tukar: 'economy', terima: 'economy', tolak: 'economy', batal: 'economy', tawaran: 'economy', pinjaman: 'economy',
-    pvp: 'economy', harian: 'economy', mingguan: 'economy', jackpot: 'economy', cerdas: 'economy', tebakkata: 'economy',
     tiktok: 'video', ig: 'video', yt: 'video', ytmp3: 'video',
     afk: 'afk', back: 'afk', afklist: 'afk',
 };
-const FEATURE_LABELS = { ai: 'AI Chat', sticker: 'Stiker & HD', video: 'Cari Video', spotify: 'Spotify', economy: 'Game & Fun', afk: 'AFK' };
+const FEATURE_LABELS = { ai: 'AI Chat', sticker: 'Stiker & HD', video: 'Cari Video', spotify: 'Spotify', economy: 'Level & Rank', afk: 'AFK' };
 
 // ==========================================
 // MESSAGE HANDLER
@@ -492,7 +378,6 @@ async function handleMessage(sock, msg) {
         stmts.bumpHourMessage.run(Math.floor(now / 3600000));
     } catch {}
     stats.trackMessage(msg);
-    if (from.endsWith('@g.us')) { try { harian.onMessage(msg); } catch {} }
 
     // 3. AFK
     await afk.checkWelcomeBack(sock, msg, BOT_CONFIG);
@@ -505,10 +390,7 @@ async function handleMessage(sock, msg) {
     // 5. Command Parsing
     if (!text) return;
     if (!text.startsWith(prefix)) {
-        // Jawaban tebak gambar diketik tanpa titik
         if (BOT_CONFIG.bot?.mode !== 'self' || roles.getRole(senderNorm, BOT_CONFIG) !== roles.ROLES.PUBLIC) {
-            await tebak.checkAnswer(sock, msg, text);
-            await kuis.checkAnswer(sock, msg, text).catch((e) => logger.error({ err: e.message }, 'kuis'));
             if (BOT_CONFIG.features?.economy !== false) await level.onMessage(sock, msg, text).catch((e) => logger.error({ err: e.message }, 'level'));
             await filters.autoReply(sock, msg, text).catch((e) => logger.error({ err: e.message }, 'autoreply'));
         }
@@ -534,32 +416,7 @@ async function handleMessage(sock, msg) {
         return;
     }
 
-    // 7. Rate Limit (jeda command diatur dari dashboard, dalam detik)
-    const cooldownSec = Number(BOT_CONFIG.bot?.cooldown);
-    const defaultCooldownMs = Number.isFinite(cooldownSec) && cooldownSec >= 0 ? cooldownSec * 1000 : undefined;
-    // Satu jeda bersama untuk seluruh mini-game dan seluruh aksi/sesi judi agar tidak bisa spam dengan ganti command.
-    const MINI_GAME_COMMANDS = new Set(['tebakanime', 'tebakgambar', 'hint', 'nyerah', 'cerdas', 'tebakkata', 'pvp', 'mancing', 'nanem', 'tambang', 'dungeon', 'berburu']);
-    const JUDI_COMMANDS = new Set(['slot', 'koin', 'dadu', 'suit', 'blackjack', 'hit', 'stand', 'tebakangka', 'angka', 'mines', 'buka', 'cashout']);
-    const isMiniGame = MINI_GAME_COMMANDS.has(cmd);
-    const isJudi = JUDI_COMMANDS.has(cmd);
-    // Blackjack dan Mines memiliki cooldown awal masing-masing. Aksi dalam
-    // permainan aktif (hit/stand/buka/cashout) tidak terkena cooldown sesi.
-    const isGatheringGame = ['mancing', 'nanem', 'tambang'].includes(cmd);
-    const judiStartKey = cmd === 'blackjack' ? 'judi-session:blackjack'
-        : cmd === 'mines' ? 'judi-session:mines' : null;
-    const rateKey = judiStartKey || (isGatheringGame ? `minigame-session:${cmd}` : isMiniGame ? 'minigame-session' : cmd);
-    const rateMs = judiStartKey ? 50_000 : isMiniGame ? 30_000 : defaultCooldownMs;
-    const rateResult = judiStartKey ? rateLimit.check(senderNorm, rateKey, rateMs) : { allowed: true, remainingMs: 0 };
-    if (!rateResult.allowed) {
-        const sisaDetik = Math.max(1, Math.ceil(rateResult.remainingMs / 1000));
-        const labelCooldown = isJudi ? 'sesi judi' : isMiniGame ? 'mini game' : 'command';
-        await sock.sendMessage(from, {
-            text: `⏳ *COOLDOWN AKTIF*\n\nKamu sedang dalam jeda ${labelCooldown}. Coba lagi dalam *${sisaDetik} detik*.`
-        }).catch(() => {});
-        return;
-    }
-
-    // 7b. Feature gate
+    // 7. Feature gate
     const gate = FEATURE_GATES[cmd];
     if (gate && BOT_CONFIG.features?.[gate] === false) {
         await sock.sendMessage(from, { text: `⚠️ Fitur *${FEATURE_LABELS[gate] || gate}* sedang dinonaktifkan oleh owner.` }).catch(() => {});
@@ -669,7 +526,6 @@ Bot berhasil terhubung kembali setelah restart.
             autoMaintenance.setNotifier(async (text) => {
                 if (BOT_CONFIG.owner?.number && currentSock) await currentSock.sendMessage(`${BOT_CONFIG.owner.number}@s.whatsapp.net`, { text });
             });
-            auction.init(sock);
             setTimeout(() => groupLock.scanOnConnect(sock, BOT_CONFIG), 5000);
         }
     });
@@ -752,7 +608,6 @@ Bot berhasil terhubung kembali setelah restart.
 
 autoMaintenance.start();
 remind.start(() => (botConnected ? currentSock : null));
-harian.start(() => (botConnected ? currentSock : null));
 backup.start(() => (botConnected ? currentSock : null), () => BOT_CONFIG);
 guard.start(() => (botConnected ? currentSock : null));
 groupAdmin.startScheduler(() => (botConnected ? currentSock : null));

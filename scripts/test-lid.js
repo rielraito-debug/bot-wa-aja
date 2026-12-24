@@ -5,7 +5,6 @@ process.env.BOT_DATA_DIR = dir; process.env.LOG_LEVEL = 'silent';
 const assert = require('assert');
 const { db, stmts } = require('../lib/db');
 const roles = require('../lib/roles');
-const economy = require('../lib/economy');
 
 roles.rememberLid('111@lid', '6281@s.whatsapp.net');
 roles.rememberLid('222@lid', '6281@s.whatsapp.net');   // nomor sama, LID lain -> ditolak
@@ -19,7 +18,8 @@ assert.strictEqual(stmts.allLids.all().find((r) => r.lid === '111').pn, '6281');
 
 // data lama yang sudah salah: dua LID untuk satu nomor, dibereskan oleh skrip
 db.prepare("INSERT INTO lid_map (lid, pn) VALUES ('999', '6281')").run();
-economy.addBalance('999@s.whatsapp.net', 3_690_000);
+stmts.createEconomy.run('999@s.whatsapp.net');
+db.prepare("UPDATE economy SET balance=3690000 WHERE user_jid='999@s.whatsapp.net'").run();
 const run = (...a) => execFileSync('node', [path.join(__dirname, 'lid-fix.js'), ...a], { env: process.env, encoding: 'utf8' });
 const list = run();
 assert(list.includes('Nomor 6281') && list.includes('LID 999') && list.includes('dompet 3690000'), list);

@@ -64,7 +64,7 @@ const FEATURES = [
     ['antispam', 'Anti Spam', 'fa-solid fa-ban'], ['antilink', 'Anti Link', 'fa-solid fa-link-slash'],
     ['video', 'Cari Video', 'fa-solid fa-download'], ['moderation', 'Moderasi', 'fa-solid fa-shield-halved'],
     ['welcome', 'Welcome', 'fa-solid fa-door-open'], ['goodbye', 'Goodbye', 'fa-solid fa-hand-peace'],
-    ['economy', 'Game & Fun', 'fa-solid fa-gamepad'], ['afk', 'AFK', 'fa-solid fa-bed'], ['spotify', 'Spotify', 'fa-brands fa-spotify'],
+    ['economy', 'Level & Rank', 'fa-solid fa-ranking-star'], ['afk', 'AFK', 'fa-solid fa-bed'], ['spotify', 'Spotify', 'fa-brands fa-spotify'],
 ];
 const LOCK_LABEL = { ignore: 'Diamkan', notify: 'Beritahu', leave: 'Keluar' };
 
@@ -394,7 +394,7 @@ async function loadUsers() {
             ['fa-crown', 'Owner Utama', 'Akses penuh: semua perintah, restart bot, whitelist grup, dan kelola Co-Owner.', n.all],
             ['fa-user-shield', 'Co-Owner', 'Semua hak Supervisor + sebagian perintah owner (kelola Supervisor, whitelist grup, maintenance). Tidak bisa restart, backup, reset ekonomi, atau ubah owner.', n.co],
             ['fa-shield-halved', 'Supervisor', 'Moderasi, manajemen grup, dan fitur umum.', n.sup],
-            ['fa-user', 'Publik', 'Fitur umum: AI, stiker, ekonomi, game, profil, dan statistik grup.', n.public],
+            ['fa-user', 'Publik', 'Fitur umum: AI, stiker, level, profil, dan statistik grup.', n.public],
         ].map(([ic, t, d, c]) => `<div class="role-card"><h5><i class="fa-solid ${ic}"></i>${t}</h5><p>${d}</p><div class="num">${c} <small>perintah</small></div></div>`).join('');
     } catch (e) { toast(e.message, 'error'); }
 }
@@ -463,14 +463,12 @@ async function loadStats() {
     try {
         const [st, d] = await Promise.all([api('/api/stats'), api('/api/stats/detail')]);
         const cards = [['fa-users', 'Pengguna', st.totalUsers], ['fa-bolt', 'Perintah dijalankan', st.totalCommands], ['fa-triangle-exclamation', 'Peringatan aktif', st.activeWarnings],
-            ['fa-door-open', 'Total kick', st.totalKicks], ['fa-bed', 'Sedang AFK', st.afkNow], ['fa-coins', 'Koin beredar', st.totalCoins]];
+            ['fa-door-open', 'Total kick', st.totalKicks], ['fa-bed', 'Sedang AFK', st.afkNow]];
         $('#miniStats').innerHTML = cards.map(([ic, l, v]) => `<div class="mini"><i class="fa-solid ${ic}"></i><strong>${fmt(v)}</strong><span>${l}</span></div>`).join('');
         $('#hourChart').innerHTML = hourChart(d.hourly);
         $('#statTopCmds').innerHTML = rankRows(d.topCommands, S.cfg?.bot.prefix || '.');
         $('#topMembers tbody').innerHTML = d.topMembers.length ? d.topMembers.map((r, i) => `<tr><td class="muted">${i + 1}</td><td>+${esc(r.number)}</td><td class="r">${fmt(r.messages)}</td><td class="r">${fmt(r.vn)}</td><td class="r">${fmt(r.stickers)}</td></tr>`).join('')
             : '<tr><td colspan="5"><div class="empty">Belum ada data member.</div></td></tr>';
-        $('#topRich tbody').innerHTML = d.topRich.length ? d.topRich.map((r, i) => `<tr><td class="muted">${i + 1}</td><td>+${esc(r.number)}</td><td class="r">${fmt(r.balance)}</td><td class="r">${fmt(r.streak)} hari</td></tr>`).join('')
-            : '<tr><td colspan="4"><div class="empty">Belum ada data ekonomi.</div></td></tr>';
     } catch (e) { toast(e.message, 'error'); }
 }
 
@@ -530,7 +528,6 @@ const CAPS = [
     ['fa-shield-halved', 'Moderasi Otomatis', 'Anti-link, anti-spam, sistem peringatan, dan auto-kick.'],
     ['fa-door-open', 'Welcome & Goodbye', 'Pesan sambutan dengan banner dan variabel @user / @group.'],
     ['fa-note-sticky', 'Stiker & HD', 'Buat stiker dan pertajam gambar langsung dari chat.'],
-    ['fa-gamepad', 'Ekonomi & Game', 'Daily, kerja, mancing, nanem, tambang, jual item, leaderboard.'],
     ['fa-chart-simple', 'Statistik Member', 'Profil ala Discord, top member, dan member terlama.'],
     ['fa-id-badge', 'Role Grup', 'Role kustom per grup beserta hak Co-Owner bot.'],
     ['fa-lock', 'Auto-Lock Grup', 'Bot hanya aktif di grup whitelist; yang lain didiamkan atau ditinggalkan.'],
@@ -555,7 +552,7 @@ const PAGES = {
     commands: { title: 'Menu Perintah', desc: 'Semua perintah bot beserta hak akses dan jumlah pemakaiannya.', icon: 'fa-terminal', action: 'refresh', load: loadCommands },
     users: { title: 'Pengguna Grup', desc: 'Kelola Co-Owner dan grup yang diizinkan memakai bot.', icon: 'fa-users', action: 'refresh', load: loadUsers },
     logs: { title: 'Log Aktivitas', desc: 'Pantau log sistem, riwayat perintah, dan tindakan moderasi.', icon: 'fa-file-lines', action: 'refresh', load: loadLogs },
-    stats: { title: 'Statistik', desc: 'Ringkasan aktivitas pengguna, perintah, dan ekonomi bot.', icon: 'fa-chart-column', action: 'refresh', load: loadStats },
+    stats: { title: 'Statistik', desc: 'Ringkasan aktivitas pengguna dan perintah bot.', icon: 'fa-chart-column', action: 'refresh', load: loadStats },
     server: { title: 'Pengaturan Server', desc: 'Pantau penggunaan RAM dan kesehatan proses bot.', icon: 'fa-server', action: 'refresh', load: loadServer },
     about: { title: 'Tentang', desc: 'Informasi panel, teknologi, dan kemampuan bot.', icon: 'fa-circle-info', action: 'none', load: loadAbout },
 };
