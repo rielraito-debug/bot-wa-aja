@@ -48,6 +48,7 @@ const rangkum = require('./lib/rangkum');
 const tools = require('./lib/tools');
 const notes = require('./lib/notes');
 const polling = require('./lib/polling');
+const jadwalPesan = require('./lib/jadwalPesan');
 
 // ==========================================
 // CONFIG LOADER
@@ -269,6 +270,7 @@ register('setlockaction', groupLock.cmdSetLockAction, { ownerOnly: true });
 register('backup', backup.cmdBackup, { ownerOnly: true });
 register('restore', restore.cmdRestore, { ownerOnly: true });
 register('broadcast', ownerTools.cmdBroadcast, { ownerOnly: true });
+register('jadwalpesan', jadwalPesan.cmdJadwalPesan, { ownerOnly: true });
 
 // Penjaga & manajemen grup
 register('verifikasi', guard.cmdVerifikasi, { groupOnly: true, adminOnly: true });
@@ -608,6 +610,7 @@ Bot berhasil terhubung kembali setelah restart.
 
 autoMaintenance.start();
 remind.start(() => (botConnected ? currentSock : null));
+jadwalPesan.start(() => (botConnected ? currentSock : null));
 backup.start(() => (botConnected ? currentSock : null), () => BOT_CONFIG);
 guard.start(() => (botConnected ? currentSock : null));
 groupAdmin.startScheduler(() => (botConnected ? currentSock : null));
