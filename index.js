@@ -49,6 +49,7 @@ const tools = require('./lib/tools');
 const notes = require('./lib/notes');
 const polling = require('./lib/polling');
 const jadwalPesan = require('./lib/jadwalPesan');
+const ultah = require('./lib/ultah');
 
 // ==========================================
 // CONFIG LOADER
@@ -205,6 +206,7 @@ register('terjemah', utilitas.cmdTranslate);
 register('cuaca', utilitas.cmdCuaca);
 register('kurs', utilitas.cmdKurs);
 register('remind', remind.cmdRemind);
+register('ultah', ultah.cmdUltah, { groupOnly: true });
 
 // --- Moderasi tambahan (admin grup) ---
 register('antitoxic', filters.cmdAntiToxic, { groupOnly: true });
@@ -603,6 +605,7 @@ Bot berhasil terhubung kembali setelah restart.
                 await guard.onJoin(sock, groupJid, userJid).catch((e) => logger.error({ err: e.message }, 'verify join'));
             } else if (action === 'remove') {
                 guard.onLeave(groupJid, userJid);
+                ultah.forget(groupJid, userJid);
                 await welcome.sendGoodbye(sock, groupJid, userJid, BOT_CONFIG);
                 try { stmts.resetWarn.run(groupJid, helpers.normalizeJid(userJid)); } catch {}
             }
@@ -614,6 +617,7 @@ Bot berhasil terhubung kembali setelah restart.
 autoMaintenance.start();
 remind.start(() => (botConnected ? currentSock : null));
 jadwalPesan.start(() => (botConnected ? currentSock : null));
+ultah.start(() => (botConnected ? currentSock : null));
 backup.start(() => (botConnected ? currentSock : null), () => BOT_CONFIG);
 guard.start(() => (botConnected ? currentSock : null));
 groupAdmin.startScheduler(() => (botConnected ? currentSock : null));
