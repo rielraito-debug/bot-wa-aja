@@ -50,6 +50,9 @@ const notes = require('./lib/notes');
 const polling = require('./lib/polling');
 const jadwalPesan = require('./lib/jadwalPesan');
 const ultah = require('./lib/ultah');
+const countdown = require('./lib/countdown');
+const simpan = require('./lib/simpan');
+const info = require('./lib/info');
 
 // ==========================================
 // CONFIG LOADER
@@ -207,6 +210,12 @@ register('cuaca', utilitas.cmdCuaca);
 register('kurs', utilitas.cmdKurs);
 register('remind', remind.cmdRemind);
 register('ultah', ultah.cmdUltah, { groupOnly: true });
+register('countdown', countdown.cmdCountdown, { groupOnly: true });
+register('simpan', simpan.cmdSimpan, { groupOnly: true });
+register('ambil', simpan.cmdAmbil, { groupOnly: true });
+register('lapor', info.cmdLapor, { groupOnly: true });
+register('gempa', info.cmdGempa);
+register('libur', info.cmdLibur);
 
 // --- Moderasi tambahan (admin grup) ---
 register('antitoxic', filters.cmdAntiToxic, { groupOnly: true });
@@ -618,6 +627,7 @@ autoMaintenance.start();
 remind.start(() => (botConnected ? currentSock : null));
 jadwalPesan.start(() => (botConnected ? currentSock : null));
 ultah.start(() => (botConnected ? currentSock : null));
+countdown.start(() => (botConnected ? currentSock : null));
 backup.start(() => (botConnected ? currentSock : null), () => BOT_CONFIG);
 guard.start(() => (botConnected ? currentSock : null));
 groupAdmin.startScheduler(() => (botConnected ? currentSock : null));

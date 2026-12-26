@@ -20,6 +20,7 @@ const PKG = (() => { try { return require('../package.json'); } catch { return {
 const { stmts, db } = require('../lib/db');
 const roles = require('../lib/roles');
 const groupLock = require('../lib/groupLock');
+const jadwalPesan = require('../lib/jadwalPesan');
 const { THRESHOLDS } = require('../lib/autoMaintenance');
 const { CATEGORIES, COMMANDS } = require('../lib/commandCatalog');
 
@@ -544,6 +545,23 @@ app.post('/api/groups/lock-action', (req, res) => {
         applyPatch(patch);
         res.json({ status: 'ok' });
     } catch (e) { res.status(400).json({ error: e.message }); }
+});
+
+// ==========================================
+// API: BROADCAST TERJADWAL
+// ==========================================
+// Mengirim pesan ke semua grup, jadi mengubah jadwal hanya boleh bila dashboard diberi password
+const needPass = (req, res, next) => (DASH_PASS ? next() : res.status(403).json({ error: 'Isi DASHBOARD_PASSWORD di .env lalu restart dashboard untuk mengatur broadcast.' }));
+app.get('/api/broadcasts', (req, res) => res.json({ jobs: jadwalPesan.listJobs(), canEdit: !!DASH_PASS }));
+app.post('/api/broadcasts/add', needPass, (req, res) => {
+    const owner = String(readConfig().owner.number || '').replace(/\D/g, '');
+    try { res.json({ status: 'ok', id: jadwalPesan.addJob({ chat: `${owner}@s.whatsapp.net`, text: req.body?.text, waktu: req.body?.waktu, repeat: req.body?.repeat }) }); }
+    catch (e) { res.status(400).json({ error: e.message }); }
+});
+app.post('/api/broadcasts/remove', needPass, (req, res) => {
+    const id = Number(req.body?.id);
+    if (!Number.isInteger(id)) return res.status(400).json({ error: 'ID tidak valid.' });
+    res.json({ status: 'ok', removed: jadwalPesan.removeJob(id) });
 });
 
 // ==========================================

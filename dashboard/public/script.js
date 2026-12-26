@@ -545,7 +545,32 @@ async function loadAbout() {
 }
 
 // ---------------------------------------------------------------- router
+async function loadBroadcast() {
+    try {
+        const { jobs } = await api('/api/broadcasts');
+        $('#bcList').innerHTML = jobs.length
+            ? jobs.map((j) => `<div class="person"><span class="pic"><i class="fa-solid fa-bullhorn"></i></span><div class="meta"><strong>${esc(j.waktu)}${j.ulang ? ` (${esc(j.ulang)})` : ''}</strong><small>${j.gambar ? '[gambar] ' : ''}${esc(j.text.slice(0, 120))}</small></div><button class="x" data-del-bc="${esc(j.id)}" title="Hapus jadwal" aria-label="Hapus jadwal"><i class="fa-solid fa-trash-can"></i></button></div>`).join('')
+            : '<p class="hint">Belum ada jadwal.</p>';
+    } catch (e) { toast(e.message, 'error'); }
+}
+
+document.addEventListener('submit', async (ev) => {
+    if (ev.target.id !== 'bcForm') return;
+    ev.preventDefault();
+    try {
+        await api('/api/broadcasts/add', { method: 'POST', json: { text: $('#bcText').value, waktu: $('#bcTime').value, repeat: $('#bcRepeat').value } });
+        $('#bcText').value = ''; toast('Broadcast dijadwalkan.'); loadBroadcast();
+    } catch (e) { toast(e.message, 'error'); }
+});
+document.addEventListener('click', async (ev) => {
+    const b = ev.target.closest('[data-del-bc]');
+    if (!b || !confirm('Hapus jadwal ini?')) return;
+    try { await api('/api/broadcasts/remove', { method: 'POST', json: { id: Number(b.dataset.delBc) } }); toast('Jadwal dihapus.'); loadBroadcast(); }
+    catch (e) { toast(e.message, 'error'); }
+});
+
 const PAGES = {
+    broadcast: { title: 'Broadcast', desc: 'Jadwalkan pesan ke semua grup whitelist.', icon: 'fa-bullhorn', action: 'refresh', load: loadBroadcast },
     dashboard: { title: 'Dashboard', desc: 'Pantau aktivitas dan performa bot Anda secara real-time.', icon: 'fa-house', stats: true, action: 'refresh', load: loadDashboard },
     config: { title: 'Konfigurasi Bot', desc: 'Atur pengaturan utama bot sesuai kebutuhan Anda', icon: 'fa-gear', stats: true, action: 'save', load: () => loadConfig({ silent: true }) },
     features: { title: 'Fitur & Modul', desc: 'Aktifkan atau matikan modul bot dan atur pengaturannya.', icon: 'fa-table-cells-large', action: 'save', load: () => { loadConfig({ silent: true }); loadFeatureMeta(); } },

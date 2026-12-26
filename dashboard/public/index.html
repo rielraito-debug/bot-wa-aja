@@ -31,6 +31,7 @@
             <a href="#features" class="nav-link" data-page="features"><i class="fa-solid fa-table-cells-large"></i><span>Fitur &amp; Modul</span></a>
             <a href="#commands" class="nav-link" data-page="commands"><i class="fa-solid fa-terminal"></i><span>Menu Perintah</span></a>
             <a href="#users" class="nav-link" data-page="users"><i class="fa-solid fa-users"></i><span>Pengguna Grup</span></a>
+            <a href="#broadcast" class="nav-link" data-page="broadcast"><i class="fa-solid fa-bullhorn"></i><span>Broadcast</span></a>
             <a href="#logs" class="nav-link" data-page="logs"><i class="fa-solid fa-file-lines"></i><span>Log Aktivitas</span></a>
             <a href="#stats" class="nav-link" data-page="stats"><i class="fa-solid fa-chart-column"></i><span>Statistik</span></a>
             <a href="#server" class="nav-link" data-page="server"><i class="fa-solid fa-server"></i><span>Pengaturan Server</span></a>
@@ -361,6 +362,25 @@
             </section>
 
             <!-- ================= LOG AKTIVITAS ================= -->
+            <section class="page" id="page-broadcast">
+                <div class="panel">
+                    <div class="panel-head"><i class="fa-solid fa-bullhorn"></i><h3>Jadwalkan Broadcast</h3></div>
+                    <div class="panel-body">
+                        <form id="bcForm">
+                            <div class="mini-field"><label for="bcText">Pesan</label><textarea id="bcText" rows="4" maxlength="4000" required></textarea></div>
+                            <div class="mini-field"><label for="bcTime">Waktu (WITA)</label><input type="datetime-local" id="bcTime" required></div>
+                            <div class="mini-field"><label for="bcRepeat">Pengulangan</label><select id="bcRepeat"><option value="">Sekali</option><option value="harian">Harian</option><option value="mingguan">Mingguan</option></select></div>
+                            <button class="btn btn-primary btn-sm" type="submit"><i class="fa-solid fa-plus"></i> Jadwalkan</button>
+                        </form>
+                        <p class="hint">Dikirim ke semua grup whitelist. Perlu password dashboard.</p>
+                    </div>
+                </div>
+                <div class="panel">
+                    <div class="panel-head"><i class="fa-solid fa-clock"></i><h3>Jadwal Aktif</h3></div>
+                    <div class="panel-body"><div class="list" id="bcList"></div></div>
+                </div>
+            </section>
+
             <section class="page" id="page-logs">
                 <div class="panel">
                     <div class="tabs" id="logTabs">
