@@ -190,7 +190,7 @@ register('antipromo', filters.cmdAntiPromo, { groupOnly: true });
 register('ytmp3', downloader.cmdYtmp3);
 register('tts', utilitas.cmdTts);
 register('ocr', ocr.cmdOcr);
-register('rvo', rvo.cmdRvo);
+register('rvo', rvo.cmdRvo, { ownerOnly: true });
 register('jadwalsholat', utilitas.cmdJadwalSholat);
 register('quotes', utilitas.cmdQuotes);
 register('rank', level.cmdRank, { groupOnly: true });
@@ -271,64 +271,6 @@ register('setlockaction', groupLock.cmdSetLockAction, { ownerOnly: true });
 register('backup', backup.cmdBackup, { ownerOnly: true });
 register('restore', restore.cmdRestore, { ownerOnly: true });
 register('broadcast', ownerTools.cmdBroadcast, { ownerOnly: true });
-
-// .rvo: kirim ulang media foto/video biasa yang direply oleh owner utama.
-// Pesan View Once sengaja ditolak; fitur ini tidak membuka atau melewati proteksi View Once.
-register('rvo', async (sock, msg, args, ctx) => {
-    const replyContext = msg.message?.extendedTextMessage?.contextInfo
-        || msg.message?.imageMessage?.contextInfo
-        || msg.message?.videoMessage?.contextInfo;
-    const quoted = replyContext?.quotedMessage;
-    if (!quoted) {
-        await sock.sendMessage(ctx.from, { text: '⚠️ Reply foto atau video biasa dengan perintah *.rvo*.' });
-        return;
-    }
-
-    const viewOnceKeys = new Set(['viewOnceMessage', 'viewOnceMessageV2', 'viewOnceMessageV2Extension']);
-    const containsViewOnce = (value, depth = 0) => {
-        if (!value || typeof value !== 'object' || depth > 8) return false;
-        for (const [key, child] of Object.entries(value)) {
-            if (viewOnceKeys.has(key) || containsViewOnce(child, depth + 1)) return true;
-        }
-        return false;
-    };
-    if (containsViewOnce(quoted)) {
-        await sock.sendMessage(ctx.from, { text: '🔒 Media View Once tidak diproses. .rvo hanya mendukung foto/video biasa yang dapat diakses.' });
-        return;
-    }
-
-    const mediaMessage = helpers.unwrapMessage(quoted);
-    const mediaType = mediaMessage?.imageMessage ? 'image' : mediaMessage?.videoMessage ? 'video' : null;
-    if (!mediaType) {
-        await sock.sendMessage(ctx.from, { text: '⚠️ Media tidak didukung. Gunakan reply foto atau video biasa.' });
-        return;
-    }
-
-    const quotedKey = {
-        remoteJid: ctx.from,
-        id: replyContext.stanzaId,
-        participant: replyContext.participant || ctx.sender
-    };
-    if (!quotedKey.id) {
-        await sock.sendMessage(ctx.from, { text: '⚠️ ID pesan asal tidak tersedia. Coba reply media tersebut lagi.' });
-        return;
-    }
-
-    try {
-        const buffer = await sock.downloadMediaMessage({ key: quotedKey, message: mediaMessage });
-        if (!buffer || !buffer.length) throw new Error('Media kosong');
-        const media = mediaType === 'image'
-            ? { image: buffer, mimetype: mediaMessage.imageMessage.mimetype || 'image/jpeg' }
-            : { video: buffer, mimetype: mediaMessage.videoMessage.mimetype || 'video/mp4' };
-        const caption = mediaMessage[mediaType + 'Message']?.caption;
-        if (caption) media.caption = caption;
-        await sock.sendMessage(ctx.sender, media);
-        await sock.sendMessage(ctx.from, { text: '✅ Media berhasil dikirim ke chat pribadi owner.' });
-    } catch (e) {
-        logger.warn({ err: e.message }, 'Gagal memproses media .rvo');
-        await sock.sendMessage(ctx.from, { text: '❌ Media gagal diunduh atau tidak tersedia untuk diproses.' });
-    }
-}, { ownerOnly: true });
 
 // Penjaga & manajemen grup
 register('verifikasi', guard.cmdVerifikasi, { groupOnly: true, adminOnly: true });
