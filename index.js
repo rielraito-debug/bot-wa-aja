@@ -151,7 +151,7 @@ register('ping', async (sock, msg) => {
     const latency = Date.now() - (msg.messageTimestamp * 1000 || Date.now());
     await sock.sendMessage(msg.key.remoteJid, { text: `🏓 Pong!\n⏱️ Latency: ${Math.abs(latency)}ms` });
 });
-const helpHandler = (sock, msg, args, ctx, botConfig) => menu.sendMenu(sock, msg, commands, ctx, botConfig);
+const helpHandler = (sock, msg, args, ctx, botConfig) => menu.sendMenu(sock, msg, commands, ctx, botConfig, args);
 register('help', helpHandler);
 register('menu', helpHandler, { permission: 'cmd:help' });
 

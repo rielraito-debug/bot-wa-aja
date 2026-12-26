@@ -331,6 +331,14 @@ const bd = (text, extra) => ({ key: { remoteJid: G, participant: jid('6281000000
     const main = menu.buildMenu(cmds, 'public', CFG);
     assert.ok(!/\.saldo|\.slot|\.mines|\.menuekonomi|\.menugame/.test(main), 'menu utama tidak memuat ekonomi/game');
     assert.match(main, /\.ping/);
+    assert.ok(main.split('\n').length < 25, 'menu utama harus pendek');
+    assert.match(menu.answer(['1'], cmds, 'public', CFG), /\*\.help\*/);
+    assert.match(menu.answer(['grup'], cmds, 'public', CFG), /tagadmin/);
+    assert.match(menu.answer(['sticker'], cmds, 'public', CFG), /Pakai:/);
+    assert.match(menu.answer(['semua'], cmds, 'public', CFG), /\.kbbi/);
+    assert.doesNotMatch(menu.answer(['semua'], cmds, 'public', CFG), /\.restart/);
+    assert.match(menu.answer(['restart'], cmds, 'public', CFG), /Tidak ada menu/);
+    assert.strictEqual(menu.answer([], cmds, 'public', CFG), null);
 
     console.log('✅ Semua tes fitur tools lolos');
     process.exit(0);
