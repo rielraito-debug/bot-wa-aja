@@ -154,6 +154,16 @@ register('ping', async (sock, msg) => {
 const helpHandler = (sock, msg, args, ctx, botConfig) => menu.sendMenu(sock, msg, commands, ctx, botConfig);
 register('help', helpHandler);
 register('menu', helpHandler, { permission: 'cmd:help' });
+// Menu per kategori
+register('umum', (sock, msg, args, ctx, botConfig) => menu.sendCategoryMenu('umum')(sock, msg, commands, ctx, botConfig));
+register('media', (sock, msg, args, ctx, botConfig) => menu.sendCategoryMenu('ai')(sock, msg, commands, ctx, botConfig));
+register('statistik', (sock, msg, args, ctx, botConfig) => menu.sendCategoryMenu('statistik')(sock, msg, commands, ctx, botConfig));
+register('grup', (sock, msg, args, ctx, botConfig) => menu.sendCategoryMenu('grup')(sock, msg, commands, ctx, botConfig));
+register('downloader', (sock, msg, args, ctx, botConfig) => menu.sendCategoryMenu('downloader')(sock, msg, commands, ctx, botConfig));
+register('utilitas', (sock, msg, args, ctx, botConfig) => menu.sendCategoryMenu('utilitas')(sock, msg, commands, ctx, botConfig));
+register('moderasi', (sock, msg, args, ctx, botConfig) => menu.sendCategoryMenu('moderasi')(sock, msg, commands, ctx, botConfig));
+register('pengaturan', (sock, msg, args, ctx, botConfig) => menu.sendCategoryMenu('pengaturan')(sock, msg, commands, ctx, botConfig));
+register('owner', (sock, msg, args, ctx, botConfig) => menu.sendCategoryMenu('owner')(sock, msg, commands, ctx, botConfig));
 
 // AFK
 register('afk', afk.cmdAfk);

@@ -330,7 +330,9 @@ const bd = (text, extra) => ({ key: { remoteJid: G, participant: jid('6281000000
     assert.ok(!COMMANDS.some((c) => ['ekonomi', 'game'].includes(c.category)), 'tidak ada command ekonomi/game');
     const main = menu.buildMenu(cmds, 'public', CFG);
     assert.ok(!/\.saldo|\.slot|\.mines|\.menuekonomi|\.menugame/.test(main), 'menu utama tidak memuat ekonomi/game');
-    assert.match(main, /\.ping/);
+    assert.match(main, /\.umum/);
+    assert.ok(!/\.ping|\.owner/.test(main), 'menu utama member ringkas, tanpa kategori owner');
+    assert.match(menu.buildCategoryMenu('umum', cmds, 'public', CFG), /\.ping/);
 
     console.log('✅ Semua tes fitur tools lolos');
     process.exit(0);
