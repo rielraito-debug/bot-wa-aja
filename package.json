@@ -13,11 +13,10 @@
     "test:db": "node scripts/test-db.js",
     "test:dashboard": "node scripts/test-dashboard.js",
     "check:commands": "node scripts/check-commands.js",
-    "test": "npm run check:commands && npm run test:dashboard && npm run test:lid && npm run test:antisw && npm run test:tools && npm run test:rvo",
+    "test": "npm run check:commands && npm run test:dashboard && npm run test:lid && npm run test:antisw && npm run test:tools",
     "test:lid": "node scripts/test-lid.js",
     "test:antisw": "node scripts/test-antisw.js",
-    "test:tools": "node scripts/test-tools.js",
-    "test:rvo": "node scripts/test-rvo.js"
+    "test:tools": "node scripts/test-tools.js"
   },
   "dependencies": {
     "@google/generative-ai": "^0.21.0",

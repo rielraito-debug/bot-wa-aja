@@ -19,7 +19,6 @@ const afk = require('./lib/afk');
 const ai = require('./lib/ai');
 const sticker = require('./lib/sticker');
 const imageEnhance = require('./lib/imageEnhance');
-const rvo = require('./lib/rvo');
 const welcome = require('./lib/welcome');
 const groupUtils = require('./lib/groupUtils');
 const videoSearch = require('./lib/videoSearch');
@@ -190,7 +189,6 @@ register('antipromo', filters.cmdAntiPromo, { groupOnly: true });
 register('ytmp3', downloader.cmdYtmp3);
 register('tts', utilitas.cmdTts);
 register('ocr', ocr.cmdOcr);
-register('rvo', rvo.cmdRvo, { ownerOnly: true });
 register('jadwalsholat', utilitas.cmdJadwalSholat);
 register('quotes', utilitas.cmdQuotes);
 register('rank', level.cmdRank, { groupOnly: true });
@@ -326,7 +324,6 @@ async function handleMessage(sock, msg) {
     const sender = msg.key.participant || msg.key.remoteJid;
     if (!from || !sender || from.endsWith('@broadcast') || from.endsWith('@newsletter')) return;
 
-    rvo.remember(msg); // catat pesan sekali-lihat (memori, 20 menit) supaya .rvo bisa mengunduhnya
     msg.isAlbumItem = !!msg.message.associatedChildMessage || msg.message.messageContextInfo?.messageAssociation?.associationType === 1;
     msg.message = helpers.unwrapMessage(msg.message);
     if (!helpers.isChatMessage(msg.message)) return;
