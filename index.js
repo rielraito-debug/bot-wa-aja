@@ -503,6 +503,9 @@ let currentSock = null;
 let pairingRequested = false;
 let reconnectTimer = null;
 
+// Per proses, bukan per socket: sambung ulang otomatis tidak mengirim notifikasi lagi
+let onlineNotificationSent = false;
+
 async function startBot() {
     if (isShuttingDown) return;
     // Batas waktu untuk menghindari pemrosesan ulang pesan lama saat sinkronisasi append.
@@ -519,7 +522,6 @@ async function startBot() {
     // Dipakai stiker, HD, dan setbanner: unduh media dari pesan sebagai buffer
     sock.downloadMediaMessage = (m) => downloadMediaMessage(m, 'buffer', {}, { logger: pino({ level: 'silent' }), reuploadRequest: sock.updateMediaMessage });
     pairingRequested = false;
-    let onlineNotificationSent = false;
 
     sock.ev.on('connection.update', async (update) => {
         const { connection, lastDisconnect, qr } = update;
@@ -542,8 +544,9 @@ async function startBot() {
             botConnected = false;
             writeStatus();
             const statusCode = (lastDisconnect?.error instanceof Boom) ? lastDisconnect.error.output?.statusCode : null;
-            if (statusCode !== DisconnectReason.loggedOut && !reconnectTimer) {
-                reconnectTimer = setTimeout(() => {
+            logger.warn({ statusCode, reason: lastDisconnect?.error?.message }, 'Koneksi WhatsApp terputus');
+            if (statusCode !== DisconnectReason.loggedOut) {
+                if (!reconnectTimer) reconnectTimer = setTimeout(() => {
                     reconnectTimer = null;
                     startBot().catch((e) => logger.error({ err: e.message }, 'Gagal membuat ulang koneksi WhatsApp'));
                 }, 5000);
@@ -568,7 +571,7 @@ async function startBot() {
                     await sock.sendMessage(`${ownerNumber}@s.whatsapp.net`, {
                         text: `✅ *BOT SUDAH ONLINE*
 
-Bot berhasil terhubung kembali setelah restart.
+Bot berhasil dijalankan.
 🤖 Nama: *${BOT_CONFIG.bot?.name || 'Bot WA'}*
 📱 Nomor bot: *${botNumber || '-'}*
 ⏰ Waktu: *${new Date().toLocaleString('id-ID', { timeZone: 'Asia/Makassar' })} WITA*`
@@ -577,7 +580,7 @@ Bot berhasil terhubung kembali setelah restart.
                 } catch (e) {
                     logger.error({ err: e.message, ownerNumber }, 'Gagal mengirim notifikasi bot online');
                 }
-            } else {
+            } else if (!ownerNumber) {
                 logger.warn('Notifikasi bot online dilewati: OWNER_NUMBER / owner.number belum diatur');
             }
 
