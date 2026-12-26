@@ -1,4 +1,4 @@
-// Tes: hidetag, pengingat berulang, notifikasi gempa, removebg. Jalankan: npm run test:fitur
+// Tes: hidetag, pengingat berulang, notifikasi gempa. Jalankan: npm run test:fitur
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -11,7 +11,6 @@ const groupLock = require('../lib/groupLock');
 const remind = require('../lib/remind');
 const gempa = require('../lib/gempa');
 const { cmdHideTag } = require('../lib/groupUtils');
-const { cmdRemoveBg } = require('../lib/removebg');
 
 const G = '120363000000@g.us';
 const jid = (n) => `${n}@s.whatsapp.net`;
@@ -23,7 +22,6 @@ const sock = {
     user: { id: '6280000000000@s.whatsapp.net' },
     sendMessage: async (to, c) => { out.push({ to, ...c }); },
     groupMetadata: async () => ({ participants: [{ id: jid(ADMIN), admin: 'admin' }, { id: jid(MEMBER) }] }),
-    downloadMediaMessage: async () => Buffer.from('x'),
 };
 const mk = (num, text, message) => ({ key: { remoteJid: G, participant: jid(num), id: 'X' }, message: message || { conversation: text } });
 const last = () => out[out.length - 1];
@@ -67,10 +65,6 @@ const last = () => out[out.length - 1];
     assert.match(last().text, /Sumber: BMKG/);
     await gempa.tick(sock, now + 180_000, async () => ({ ...data, DateTime: new Date(now + 1).toISOString(), Magnitude: '3.0' }));
     assert.strictEqual(out.length, 1);
-
-    process.env.REMBG_PATH = '/tidak/ada/rembg';
-    await cmdRemoveBg(sock, mk(MEMBER, '', { imageMessage: { caption: '.removebg' } }));
-    assert.match(last().text, /belum terpasang/);
 
     console.log('✅ Semua tes fitur baru lolos');
 })().catch((e) => { console.error(e); process.exit(1); });

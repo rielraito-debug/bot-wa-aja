@@ -44,12 +44,15 @@ const restore = require('./lib/restore');
 const ownerTools = require('./lib/ownerTools');
 const guard = require('./lib/guard');
 const groupAdmin = require('./lib/groupAdmin');
-const rangkum = require('./lib/rangkum');
+const rangkum = require('./lib/rangkum'); // pencatat obrolan untuk .rangkum
 const tools = require('./lib/tools');
 const notes = require('./lib/notes');
 const polling = require('./lib/polling');
 const gempa = require('./lib/gempa');
-const removebg = require('./lib/removebg');
+const grupPlus = require('./lib/grupPlus');
+const media = require('./lib/media');
+const aiPlus = require('./lib/aiPlus');
+const info = require('./lib/info');
 
 // ==========================================
 // CONFIG LOADER
@@ -285,8 +288,7 @@ register('jadwalgrup', groupAdmin.cmdJadwalGrup, { groupOnly: true, adminOnly: t
 
 // AI & utilitas tambahan
 register('gempa', gempa.cmdGempa);
-register('removebg', removebg.cmdRemoveBg);
-register('rangkum', rangkum.cmdRangkum, { groupOnly: true });
+register('rangkum', aiPlus.cmdRangkum);
 register('qr', tools.cmdQr);
 register('note', notes.cmdNote, { groupOnly: true });
 register('todo', notes.cmdTodo, { groupOnly: true });
@@ -303,6 +305,53 @@ register('botstats', async (sock, msg) => {
     await sock.sendMessage(msg.key.remoteJid, { text: `📊 *BOT STATS*\n⏱️ Uptime: ${helpers.formatDuration(process.uptime() * 1000)}\n💾 RAM: ${mem.rss} MB` });
 });
 
+// Fitur tambahan
+register('tagadmin', grupPlus.cmdTagAdmin, { groupOnly: true });
+register('lapor', grupPlus.cmdLapor, { groupOnly: true });
+register('add', grupPlus.cmdAdd, { groupOnly: true, adminOnly: true });
+register('setnamagrup', grupPlus.cmdSetNamaGrup, { groupOnly: true, adminOnly: true });
+register('setdesk', grupPlus.cmdSetDesk, { groupOnly: true, adminOnly: true });
+register('setppgrup', grupPlus.cmdSetPpGrup, { groupOnly: true, adminOnly: true });
+register('revoke', grupPlus.cmdRevoke, { groupOnly: true, adminOnly: true });
+register('accjoin', grupPlus.cmdAccJoin, { groupOnly: true, adminOnly: true });
+register('pin', grupPlus.cmdPin, { groupOnly: true, adminOnly: true });
+register('hapus', grupPlus.cmdHapus, { groupOnly: true, adminOnly: true });
+register('laporan', grupPlus.cmdLaporan, { groupOnly: true, adminOnly: true });
+register('setultah', grupPlus.cmdSetUltah, { groupOnly: true });
+register('ultah', grupPlus.cmdUltah, { groupOnly: true });
+register('antimedia', grupPlus.cmdAntiMedia, { groupOnly: true, adminOnly: true });
+register('antistiker', grupPlus.cmdAntiStiker, { groupOnly: true, adminOnly: true });
+register('antitagmassal', grupPlus.cmdAntiTagMassal, { groupOnly: true, adminOnly: true });
+register('antiluar', grupPlus.cmdAntiLuar, { groupOnly: true, adminOnly: true });
+register('blacklist', grupPlus.cmdBlacklist, { groupOnly: true, adminOnly: true });
+register('azan', info.cmdAzan, { groupOnly: true, adminOnly: true });
+register('kompres', media.cmdKompres);
+register('resize', media.cmdResize);
+register('crop', media.cmdCrop);
+register('smeme', media.cmdSmeme);
+register('wm', media.cmdWm);
+register('topdf', media.cmdTopdf);
+register('gabungpdf', media.cmdGabungPdf);
+register('pisahpdf', media.cmdPisahPdf);
+register('tomp3', media.cmdTomp3);
+register('potong', media.cmdPotong);
+register('cepat', media.cmdCepat);
+register('lambat', media.cmdLambat);
+register('scanqr', media.cmdScanQr);
+register('shortlink', media.cmdShortlink);
+register('ceklink', media.cmdCekLink);
+register('vn2text', aiPlus.cmdVn2Text);
+register('imagine', aiPlus.cmdImagine);
+register('perbaiki', aiPlus.cmdPerbaiki);
+register('caption', aiPlus.cmdCaption);
+register('karakter', aiPlus.cmdKarakter);
+register('aireply', aiPlus.cmdAiReply);
+register('kbbi', info.cmdKbbi);
+register('wiki', info.cmdWiki);
+register('berita', info.cmdBerita);
+register('emas', info.cmdEmas);
+register('resi', info.cmdResi);
+
 // ==========================================
 // FEATURE GATE (toggle di dashboard → Fitur & Modul)
 // ==========================================
@@ -315,6 +364,7 @@ const FEATURE_GATES = {
     spotify: 'spotify',
     rank: 'economy', level: 'economy', toplevel: 'economy',
     rangkum: 'ai',
+    smeme: 'sticker', wm: 'sticker', vn2text: 'ai', imagine: 'ai', perbaiki: 'ai', caption: 'ai', karakter: 'ai', aireply: 'ai',
     tiktok: 'video', ig: 'video', yt: 'video', ytmp3: 'video',
     afk: 'afk', back: 'afk', afklist: 'afk',
 };
@@ -391,12 +441,15 @@ async function handleMessage(sock, msg) {
     // 4. Auto Moderate (anti-virtex & kata kasar lebih dulu, lalu antilink/antispam)
     if (await filters.checkMessage(sock, msg, BOT_CONFIG)) return;
     if (await moderation.autoModerate(sock, msg, BOT_CONFIG)) return;
+    if (await grupPlus.checkMessage(sock, msg, BOT_CONFIG)) return;
 
     // 5. Command Parsing
     if (!text) return;
     if (!text.startsWith(prefix)) {
         if (BOT_CONFIG.bot?.mode !== 'self' || roles.getRole(senderNorm, BOT_CONFIG) !== roles.ROLES.PUBLIC) {
             if (BOT_CONFIG.features?.economy !== false) await level.onMessage(sock, msg, text).catch((e) => logger.error({ err: e.message }, 'level'));
+            const maint = akses.maintenance().on && roles.getRole(senderNorm, BOT_CONFIG) === roles.ROLES.PUBLIC;
+            if (!maint && await aiPlus.onReply(sock, msg, text, BOT_CONFIG, senderNorm).catch((e) => { logger.error({ err: e.message }, 'aireply'); return false; })) return;
             await filters.autoReply(sock, msg, text).catch((e) => logger.error({ err: e.message }, 'autoreply'));
         }
         return;
@@ -598,6 +651,7 @@ Bot berhasil terhubung kembali setelah restart.
             if (isBot(userJid) || isBot(phoneNumber)) continue;
             if (action === 'add') {
                 stats.trackJoin(groupJid, userJid);
+                if (await grupPlus.onJoin(sock, groupJid, userJid, phoneNumber, BOT_CONFIG)) continue;
                 await welcome.sendWelcome(sock, groupJid, userJid, BOT_CONFIG);
                 await groupAdmin.sendRules(sock, groupJid).catch(() => {});
                 await guard.onJoin(sock, groupJid, userJid).catch((e) => logger.error({ err: e.message }, 'verify join'));
@@ -617,6 +671,8 @@ backup.start(() => (botConnected ? currentSock : null), () => BOT_CONFIG);
 guard.start(() => (botConnected ? currentSock : null));
 groupAdmin.startScheduler(() => (botConnected ? currentSock : null));
 gempa.start(() => (botConnected ? currentSock : null));
+grupPlus.start(() => (botConnected ? currentSock : null));
+info.start(() => (botConnected ? currentSock : null));
 import('@kaze012/ichigo-baileys').then((baileys) => {
     ({ default: makeWASocket, useMultiFileAuthState, DisconnectReason, fetchLatestBaileysVersion, makeCacheableSignalKeyStore, downloadMediaMessage } = baileys);
     return startBot();
