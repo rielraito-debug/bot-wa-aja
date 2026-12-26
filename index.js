@@ -48,6 +48,8 @@ const rangkum = require('./lib/rangkum');
 const tools = require('./lib/tools');
 const notes = require('./lib/notes');
 const polling = require('./lib/polling');
+const gempa = require('./lib/gempa');
+const removebg = require('./lib/removebg');
 
 // ==========================================
 // CONFIG LOADER
@@ -229,6 +231,7 @@ register('roles', groupRoles.cmdListRoles, { groupOnly: true });
 register('myroles', groupRoles.cmdMyRoles, { groupOnly: true });
 
 // Group Utils
+register('hidetag', groupUtils.cmdHideTag, { adminOnly: true, groupOnly: true });
 register('tagall', groupUtils.cmdTagAll, { adminOnly: true, groupOnly: true });
 register('infogrup', groupUtils.cmdInfoGroup, { groupOnly: true });
 register('member', groupUtils.cmdMemberList, { groupOnly: true });
@@ -281,6 +284,8 @@ register('kickinactive', groupAdmin.cmdKickInactive, { groupOnly: true, adminOnl
 register('jadwalgrup', groupAdmin.cmdJadwalGrup, { groupOnly: true, adminOnly: true });
 
 // AI & utilitas tambahan
+register('gempa', gempa.cmdGempa);
+register('removebg', removebg.cmdRemoveBg);
 register('rangkum', rangkum.cmdRangkum, { groupOnly: true });
 register('qr', tools.cmdQr);
 register('note', notes.cmdNote, { groupOnly: true });
@@ -611,6 +616,7 @@ remind.start(() => (botConnected ? currentSock : null));
 backup.start(() => (botConnected ? currentSock : null), () => BOT_CONFIG);
 guard.start(() => (botConnected ? currentSock : null));
 groupAdmin.startScheduler(() => (botConnected ? currentSock : null));
+gempa.start(() => (botConnected ? currentSock : null));
 import('@kaze012/ichigo-baileys').then((baileys) => {
     ({ default: makeWASocket, useMultiFileAuthState, DisconnectReason, fetchLatestBaileysVersion, makeCacheableSignalKeyStore, downloadMediaMessage } = baileys);
     return startBot();

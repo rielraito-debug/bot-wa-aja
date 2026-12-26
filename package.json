@@ -1,7 +1,7 @@
 {
   "name": "wa-bot-lengkap",
   "version": "1.0.0",
-  "description": "Bot WhatsApp lengkap: AI, moderasi, ekonomi, minigame, dashboard, auto-lock, stats Discord-style",
+  "description": "Bot WhatsApp lengkap: AI, moderasi, dashboard, auto-lock, stats Discord-style",
   "main": "index.js",
   "scripts": {
     "start": "node supervisor.js",
@@ -9,14 +9,13 @@
     "dashboard": "node --max-old-space-size=120 dashboard/server.js",
     "supervisor": "node supervisor.js",
     "both": "concurrently \"npm start\" \"npm run dashboard\"",
-    "test:libs": "node scripts/test-libs.js",
-    "test:db": "node scripts/test-db.js",
     "test:dashboard": "node scripts/test-dashboard.js",
     "check:commands": "node scripts/check-commands.js",
-    "test": "npm run check:commands && npm run test:dashboard && npm run test:lid && npm run test:antisw && npm run test:tools",
+    "test": "npm run check:commands && npm run test:dashboard && npm run test:lid && npm run test:antisw && npm run test:tools && npm run test:fitur",
     "test:lid": "node scripts/test-lid.js",
     "test:antisw": "node scripts/test-antisw.js",
-    "test:tools": "node scripts/test-tools.js"
+    "test:tools": "node scripts/test-tools.js",
+    "test:fitur": "node scripts/test-fitur-baru.js"
   },
   "dependencies": {
     "@google/generative-ai": "^0.21.0",
