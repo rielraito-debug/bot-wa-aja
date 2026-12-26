@@ -259,17 +259,39 @@ function readSystemLogs({ level = 'all', q = '', limit = 200 }) {
 // ==========================================
 app.disable('x-powered-by');
 
+// Header pengaman, dan tolak permintaan ubah data yang berasal dari situs lain (CSRF)
+app.use((req, res, next) => {
+    res.set({ 'X-Frame-Options': 'DENY', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' });
+    const origin = req.headers.origin;
+    if (origin && !['GET', 'HEAD', 'OPTIONS'].includes(req.method)) {
+        let host = null;
+        try { host = new URL(origin).host; } catch {}
+        if (host !== req.headers.host) return res.status(403).json({ error: 'Asal permintaan ditolak.' });
+    }
+    next();
+});
+
 // Proteksi password opsional: set DASHBOARD_PASSWORD (dan DASHBOARD_USER) di .env
 const DASH_USER = process.env.DASHBOARD_USER || 'admin';
 const DASH_PASS = process.env.DASHBOARD_PASSWORD || '';
 const same = (a, b) => crypto.timingSafeEqual(crypto.createHash('sha256').update(String(a)).digest(), crypto.createHash('sha256').update(String(b)).digest());
+// Anti tebak password: 5 kali salah, alamat itu dikunci 15 menit
+const MAX_FAILS = 5;
+const LOCK_MS = 15 * 60_000;
+const fails = new Map();
 if (DASH_PASS) {
     app.use((req, res, next) => {
+        const ip = req.socket.remoteAddress;
+        let entry = fails.get(ip);
+        if (entry && Date.now() > entry.until) { fails.delete(ip); entry = null; }
+        if (entry && entry.count >= MAX_FAILS) return res.status(429).send('Terlalu banyak percobaan. Coba lagi dalam 15 menit.');
         const h = req.headers.authorization || '';
         if (h.startsWith('Basic ')) {
             const decoded = Buffer.from(h.slice(6), 'base64').toString('utf-8');
             const i = decoded.indexOf(':');
-            if (i > -1 && same(decoded.slice(0, i), DASH_USER) && same(decoded.slice(i + 1), DASH_PASS)) return next();
+            if (i > -1 && same(decoded.slice(0, i), DASH_USER) && same(decoded.slice(i + 1), DASH_PASS)) { fails.delete(ip); return next(); }
+            fails.set(ip, { count: (entry?.count || 0) + 1, until: Date.now() + LOCK_MS });
+            logger.warn({ ip }, 'Login dashboard gagal');
         }
         res.set('WWW-Authenticate', 'Basic realm="WA Bot Panel", charset="UTF-8"');
         res.status(401).send('Autentikasi diperlukan.');
@@ -556,7 +578,9 @@ app.use((err, req, res, next) => { // eslint-disable-line no-unused-vars
 });
 
 if (require.main === module) {
-    app.listen(PORT, () => {
+    // Bawaan: hanya bisa dibuka dari perangkat ini. Akses jaringan butuh DASHBOARD_HOST dan password.
+    const HOST = (DASH_PASS && process.env.DASHBOARD_HOST) || '127.0.0.1';
+    app.listen(PORT, HOST, () => {
         console.log(`\n🖥️  Dashboard berjalan di: http://localhost:${PORT}`);
         if (!DASH_PASS) console.log('⚠️  Dashboard belum diproteksi. Set DASHBOARD_PASSWORD di .env agar hanya kamu yang bisa membukanya.\n');
         else console.log(`🔒 Proteksi password aktif (user: ${DASH_USER})\n`);
