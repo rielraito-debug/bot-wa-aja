@@ -326,6 +326,7 @@ async function handleMessage(sock, msg) {
     const sender = msg.key.participant || msg.key.remoteJid;
     if (!from || !sender || from.endsWith('@broadcast') || from.endsWith('@newsletter')) return;
 
+    rvo.remember(msg); // catat pesan sekali-lihat (memori, 20 menit) supaya .rvo bisa mengunduhnya
     msg.isAlbumItem = !!msg.message.associatedChildMessage || msg.message.messageContextInfo?.messageAssociation?.associationType === 1;
     msg.message = helpers.unwrapMessage(msg.message);
     if (!helpers.isChatMessage(msg.message)) return;
