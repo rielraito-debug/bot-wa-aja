@@ -174,7 +174,7 @@ register('sticker', sticker.cmdSticker);
 register('stiker', sticker.cmdSticker);
 register('s', sticker.cmdSticker);
 register('toimg', sticker.cmdToImg);
-register('stext', sticker.cmdStext);
+register('brat', sticker.cmdBrat);
 register('hd', imageEnhance.cmdEnhance);
 register('enhance', imageEnhance.cmdEnhance);
 register('video', videoSearch.cmdVideoSearch);
@@ -356,7 +356,7 @@ register('resi', info.cmdResi);
 // FEATURE GATE (toggle di dashboard → Fitur & Modul)
 // ==========================================
 // Perintah yang dikunci oleh satu fitur. Fitur dianggap aktif kecuali bernilai persis `false`.
-// (.sticker/.stiker/.s/.toimg/.stext sudah dicek sendiri di lib/sticker.js)
+// (.sticker/.stiker/.s/.toimg/.brat sudah dicek sendiri di lib/sticker.js)
 const FEATURE_GATES = {
     ai: 'ai', resetai: 'ai',
     hd: 'sticker', enhance: 'sticker',
